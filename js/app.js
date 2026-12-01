@@ -580,8 +580,15 @@ function renderPlacar() {
   const ehMesAtual = ano === hoje.getFullYear() && mes === hoje.getMonth();
   const { ranking, total } = matriculasDoMes(ano, mes);
   // Valor a receber: a gestora vê o de todos; cada colaborador vê só o seu.
-  const veValor = (item) => VALOR_MATRICULA && (ehGestora() || (item.uid && item.uid === estado.usuario?.uid));
-  const valor = (c) => `<span class="placar-valor" title="🎓 ${reais(Number(VALOR_MATRICULA.graduacao) || 0)} por Graduação · 📚 ${reais(Number(VALOR_MATRICULA.pos) || 0)} por Pós">${reais(valorMatriculas(c))}</span>`;
+  // As matrículas da própria gestora não geram valor (é ela quem paga os colaboradores).
+  const u = estado.usuario;
+  const meusNomes = new Set([u?.nome, ...(u?.apelidos || [])].filter(Boolean));
+  const daGestora = (item) => ehGestora() && (item.uid ? item.uid === u?.uid : meusNomes.has(item.nome));
+  const veValor = (item) => VALOR_MATRICULA && !daGestora(item) && (ehGestora() || (item.uid && item.uid === u?.uid));
+  const dica = () => `🎓 ${reais(Number(VALOR_MATRICULA.graduacao) || 0)} por Graduação · 📚 ${reais(Number(VALOR_MATRICULA.pos) || 0)} por Pós`;
+  const valor = (c) => `<span class="placar-valor" title="${dica()}">${reais(valorMatriculas(c))}</span>`;
+  // Total a pagar: soma só os colaboradores (sem as matrículas da gestora).
+  const aPagar = VALOR_MATRICULA ? ranking.filter((item) => !daGestora(item)).reduce((soma, item) => soma + valorMatriculas(item), 0) : 0;
   const linha = (item, i) => `
     <div class="placar-item">
       <span class="placar-nome">${i === 0 ? '🥇 ' : ''}${esc(item.nome)}<span class="placar-tipos">${esc(resumoTipos(item))}</span></span>
@@ -600,7 +607,7 @@ function renderPlacar() {
             ${ranking.map(linha).join('')}
             <div class="placar-item placar-total">
               <span class="placar-nome">Total<span class="placar-tipos">${esc(resumoTipos(total))}</span></span>
-              ${VALOR_MATRICULA && ehGestora() ? valor(total) : ''}
+              ${VALOR_MATRICULA && ehGestora() ? `<span class="placar-valor" title="Soma dos colaboradores (suas matrículas não entram) · ${dica()}">A pagar ${reais(aPagar)}</span>` : ''}
               <span class="placar-n">${total.n}</span>
             </div>
           </div>

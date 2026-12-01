@@ -551,17 +551,23 @@ const valorMatriculas = (c) => (VALOR_MATRICULA ? c.grad * (Number(VALOR_MATRICU
 const resumoTipos = (c) =>
   [c.grad && `🎓 ${c.grad} Grad.`, c.pos && `📚 ${c.pos} Pós`, c.semTipo && `⚠️ ${c.semTipo} sem tipo`].filter(Boolean).join(' · ');
 
+// Data e autor da matrícula. Matrículas antigas (antes do registro de data e autor)
+// usam a última atualização e quem atualizou o lead.
+const quandoMatricula = (l) => l.matriculadoEm || l.atualizadoEm || null;
+const quemMatriculou = (l) => (l.matriculadoPor ? estado.perfis[l.matriculadoPor] || 'Usuário sem nome' : l.atualizadoPor || 'Sem registro');
+function matriculadoNoMes(l, ano, mes) {
+  const quando = quandoMatricula(l);
+  if (!quando) return false;
+  const d = new Date(quando);
+  return d.getFullYear() === ano && d.getMonth() === mes;
+}
+
 function matriculasDoMes(ano, mes) {
   const porUsuario = new Map();
   const total = { n: 0, grad: 0, pos: 0, semTipo: 0 };
   for (const l of estado.leads) {
-    if (statusDe(l) !== 'matriculado') continue;
-    const quando = l.matriculadoEm || l.atualizadoEm;
-    if (!quando) continue;
-    const d = new Date(quando);
-    if (d.getFullYear() !== ano || d.getMonth() !== mes) continue;
-    // Matrículas antigas (antes do registro de quem matriculou) contam para quem atualizou o lead.
-    const nome = l.matriculadoPor ? estado.perfis[l.matriculadoPor] || 'Usuário sem nome' : l.atualizadoPor || 'Sem registro';
+    if (statusDe(l) !== 'matriculado' || !matriculadoNoMes(l, ano, mes)) continue;
+    const nome = quemMatriculou(l);
     const chave = l.matriculadoPor || `nome:${nome}`;
     if (!porUsuario.has(chave)) porUsuario.set(chave, { nome, uid: l.matriculadoPor || null, n: 0, grad: 0, pos: 0, semTipo: 0 });
     const item = porUsuario.get(chave);
@@ -634,7 +640,12 @@ function cardLead(l) {
     : '';
   const titulo = l.nome ? esc(l.nome) : l.telefone ? esc(l.telefone) : 'Sem número';
   const n = qtdMatriculas(l);
-  const meta = l.atualizadoEm ? `Atualizado em ${dataCurta(l.atualizadoEm)}${l.atualizadoPor ? ` por ${esc(primeiroNome(l.atualizadoPor))}` : ''}` : '';
+  const meta =
+    st === 'matriculado' && quandoMatricula(l)
+      ? `Matriculado em ${dataCurta(quandoMatricula(l))} por ${esc(primeiroNome(quemMatriculou(l)))}`
+      : l.atualizadoEm
+        ? `Atualizado em ${dataCurta(l.atualizadoEm)}${l.atualizadoPor ? ` por ${esc(primeiroNome(l.atualizadoPor))}` : ''}`
+        : '';
   return `
     <article class="cob-card" data-id="${esc(l.id)}">
       <div class="cob-topo">
@@ -661,13 +672,23 @@ function renderQuadroLeads() {
     if (!q) return true;
     return normalizar(`${l.nome || ''} ${l.telefone} ${l.obs || ''}`).includes(q) || (qDig.length >= 3 && digitos(l.telefone).includes(qDig));
   });
+  // Matriculado mostra só o mês escolhido no placar (◀ ▶). Na busca, aparecem todos os meses.
+  const { ano, mes } = estado.mesPlacar;
+  const todosOsMeses = Boolean(q || qDig.length >= 3);
   for (const s of STATUS) {
-    const daEtapa = lista.filter((l) => statusDe(l) === s.id).sort((a, b) => (b.atualizadoEm || 0) - (a.atualizadoEm || 0));
+    const ehMatr = s.id === 'matriculado';
+    const daEtapa = lista
+      .filter((l) => statusDe(l) === s.id && (!ehMatr || todosOsMeses || matriculadoNoMes(l, ano, mes)))
+      .sort((a, b) => (ehMatr ? (quandoMatricula(b) || 0) - (quandoMatricula(a) || 0) : (b.atualizadoEm || 0) - (a.atualizadoEm || 0)));
     const col = document.querySelector(`#quadroLeads .coluna[data-etapa="${s.id}"]`);
     col.querySelector('.coluna-n').textContent = daEtapa.length;
-    col.querySelector('.coluna-lista').innerHTML = daEtapa.length
-      ? daEtapa.map(cardLead).join('')
-      : `<p class="coluna-vazia">${estado.leads.length ? 'Nenhum lead aqui.' : 'Clique em + Novo lead para começar.'}</p>`;
+    if (ehMatr) col.querySelector('.coluna-mes').textContent = todosOsMeses ? '· todos os meses' : `· ${MESES[mes]}/${ano}`;
+    const vazio = !estado.leads.length
+      ? 'Clique em + Novo lead para começar.'
+      : ehMatr && !todosOsMeses
+        ? `Nenhuma matrícula em ${MESES[mes]}/${ano}. Use ◀ no placar para ver outros meses.`
+        : 'Nenhum lead aqui.';
+    col.querySelector('.coluna-lista').innerHTML = daEtapa.length ? daEtapa.map(cardLead).join('') : `<p class="coluna-vazia">${vazio}</p>`;
   }
 }
 
@@ -818,6 +839,16 @@ function renderTiposMatricula(valores) {
 const tiposMarcados = () =>
   Array.from($('#listaTiposMatricula').querySelectorAll('.tipo-matr-linha'), (linha) => linha.querySelector('input:checked')?.value || '');
 
+// Usuário (uid) com esse nome no perfil — para dar o crédito certo a matrículas antigas.
+function uidPorNome(nome) {
+  const alvo = normalizar(String(nome || '').trim());
+  if (!alvo) return null;
+  const u = estado.usuario;
+  if (u?.uid && [u.nome, ...(u.apelidos || [])].some((n) => n && normalizar(n) === alvo)) return u.uid;
+  const achados = Object.entries(estado.perfis).filter(([, n]) => n && normalizar(n) === alvo);
+  return achados.length === 1 ? achados[0][0] : null;
+}
+
 async function salvarLead(e) {
   e.preventDefault();
   const f = $('#formLead');
@@ -845,11 +876,24 @@ async function salvarLead(e) {
     dados.matriculasTipos = tipos;
   }
   const anterior = estado.leads.find((l) => l.id === id);
+  const jaMatriculado = Boolean(anterior) && statusDe(anterior) === 'matriculado';
   // Nova matrícula: quando o lead entra em "Matriculado" (registra data e quem matriculou, para o placar).
-  const novaMatricula = status === 'matriculado' && !(anterior && statusDe(anterior) === 'matriculado' && anterior.matriculadoEm);
+  const novaMatricula = status === 'matriculado' && !jaMatriculado;
+  // Matrícula antiga, sem data gravada: ao editar, grava a data e o autor que o placar já usava,
+  // para continuar no mesmo mês e com o mesmo crédito.
+  const opcoes = { matricula: novaMatricula };
+  if (status === 'matriculado' && jaMatriculado && !anterior.matriculadoEm) {
+    const por = uidPorNome(anterior.atualizadoPor);
+    opcoes.fixarMatricula = { em: anterior.atualizadoEm || null, por };
+    if (!por) opcoes.manterAutor = true;
+  }
+  if (novaMatricula) {
+    const agora = new Date();
+    estado.mesPlacar = { ano: agora.getFullYear(), mes: agora.getMonth() };
+  }
   estado.registrandoMatricula = false;
   $('#dlgLead').close();
-  const gravar = (d) => (id ? estado.store.atualizar(id, d, { matricula: novaMatricula }) : estado.store.criar(d, { matricula: novaMatricula }));
+  const gravar = (d) => (id ? estado.store.atualizar(id, d, opcoes) : estado.store.criar(d, opcoes));
   try {
     try {
       await gravar(dados);
@@ -1049,7 +1093,8 @@ async function executarAcao(acao, el) {
     case 'mes-seguinte': {
       const d = new Date(estado.mesPlacar.ano, estado.mesPlacar.mes + (acao === 'mes-anterior' ? -1 : 1), 1);
       estado.mesPlacar = { ano: d.getFullYear(), mes: d.getMonth() };
-      return renderPlacar();
+      renderPlacar();
+      return renderQuadroLeads();
     }
     case 'msg-lead': {
       const lead = estado.leads.find((l) => l.id === el.dataset.id);

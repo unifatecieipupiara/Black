@@ -7,7 +7,8 @@ Painel simples para a campanha de Black Friday (novembro):
   (a mensagem não inclui link nem voucher).
 - **Leads** compartilhados entre a equipe, em um funil arrastável (*Entrar em contato* → *Em andamento* →
   *Matriculado* / *Perdido*): WhatsApp, nome (opcional), observação e quantidade de matrículas.
-  Ao levar um lead para *Matriculado*, o painel registra quem matriculou e quando.
+  Ao levar um lead para *Matriculado*, o painel registra quem matriculou e quando. A coluna *Matriculado*
+  mostra só o mês escolhido no placar (na busca, todos os meses); editar uma matrícula não muda o mês dela.
 - **Placar de matrículas do mês** por usuário (nome editável tocando no próprio nome no topo), com o
   tipo de cada matrícula (Graduação ou Pós) e o valor a receber pelo colaborador (`VALOR_MATRICULA`
   nos dados criptografados). A gestora vê o valor de todos; cada colaborador vê o seu.

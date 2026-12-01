@@ -47,8 +47,17 @@ async function criarFirebase(config) {
     return padrao;
   }
 
-  const marcarMatricula = (dados, opcoes) =>
-    opcoes?.matricula ? { ...dados, matriculadoEm: F.serverTimestamp(), matriculadoPor: usuarioAtual?.uid || '' } : dados;
+  // Nova matrícula: grava agora e quem matriculou.
+  // Matrícula antiga sem data gravada ("fixarMatricula"): grava a data e o autor que o placar já usava,
+  // para a edição não mudar o mês nem o crédito.
+  const marcarMatricula = (dados, opcoes) => {
+    if (opcoes?.matricula) return { ...dados, matriculadoEm: F.serverTimestamp(), matriculadoPor: usuarioAtual?.uid || '' };
+    const fixar = opcoes?.fixarMatricula;
+    if (fixar) {
+      return { ...dados, ...(fixar.em ? { matriculadoEm: F.Timestamp.fromMillis(fixar.em) } : {}), ...(fixar.por ? { matriculadoPor: fixar.por } : {}) };
+    }
+    return dados;
+  };
 
   return {
     modo: 'firebase',
@@ -124,7 +133,9 @@ async function criarFirebase(config) {
     },
 
     atualizar(id, dados, opcoes) {
-      return F.updateDoc(F.doc(colecao, id), marcarMatricula({ ...dados, atualizadoEm: F.serverTimestamp(), atualizadoPor: quem() }, opcoes));
+      // "manterAutor": não troca o "Atualizado por" (ele ainda é o crédito de uma matrícula antiga).
+      const autor = opcoes?.manterAutor ? {} : { atualizadoPor: quem() };
+      return F.updateDoc(F.doc(colecao, id), marcarMatricula({ ...dados, atualizadoEm: F.serverTimestamp(), ...autor }, opcoes));
     },
 
     excluir(id) {
@@ -173,7 +184,12 @@ function criarDemo() {
   };
   const novoId = () =>
     globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
-  const marcarMatricula = (dados, opcoes) => (opcoes?.matricula ? { ...dados, matriculadoEm: Date.now(), matriculadoPor: usuario.uid } : dados);
+  const marcarMatricula = (dados, opcoes) => {
+    if (opcoes?.matricula) return { ...dados, matriculadoEm: Date.now(), matriculadoPor: usuario.uid };
+    const fixar = opcoes?.fixarMatricula;
+    if (fixar) return { ...dados, ...(fixar.em ? { matriculadoEm: fixar.em } : {}), ...(fixar.por ? { matriculadoPor: fixar.por } : {}) };
+    return dados;
+  };
 
   window.addEventListener('storage', (e) => {
     if (e.key === CHAVE) avisar();
@@ -209,7 +225,7 @@ function criarDemo() {
       gravar([...lerLeads(), marcarMatricula({ ...dados, id: novoId(), criadoEm: agora, criadoPor: usuario.nome, atualizadoEm: agora, atualizadoPor: usuario.nome }, opcoes)]);
     },
     async atualizar(id, dados, opcoes) {
-      gravar(lerLeads().map((l) => (l.id === id ? marcarMatricula({ ...l, ...dados, atualizadoEm: Date.now(), atualizadoPor: usuario.nome }, opcoes) : l)));
+      gravar(lerLeads().map((l) => (l.id === id ? marcarMatricula({ ...l, ...dados, atualizadoEm: Date.now(), ...(opcoes?.manterAutor ? {} : { atualizadoPor: usuario.nome }) }, opcoes) : l)));
     },
     async excluir(id) {
       gravar(lerLeads().filter((l) => l.id !== id));

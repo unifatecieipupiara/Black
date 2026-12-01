@@ -8,7 +8,10 @@ Painel simples para a campanha de Black Friday (novembro):
 - **Leads** compartilhados entre a equipe, em um funil arrastável (*Entrar em contato* → *Em andamento* →
   *Matriculado* / *Perdido*): WhatsApp, nome (opcional), observação e quantidade de matrículas.
   Ao levar um lead para *Matriculado*, o painel registra quem matriculou e quando.
-- **Placar de matrículas do mês** por usuário (nome editável tocando no próprio nome no topo).
+- **Placar de matrículas do mês** por usuário (nome editável tocando no próprio nome no topo), com o
+  tipo de cada matrícula (Graduação ou Pós) e o valor a receber pelo colaborador (`VALOR_MATRICULA`
+  nos dados criptografados). A gestora vê o valor de todos; cada colaborador vê o seu.
+- **Links úteis** no topo, depois de entrar (ex.: Central de Polos), definidos em `LINKS_UTEIS`.
 - Exportação dos leads para planilha (CSV, abre no Excel / Google Planilhas).
 
 Não precisa instalar nada: é um site estático (HTML, CSS e JavaScript).

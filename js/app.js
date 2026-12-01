@@ -30,6 +30,8 @@ let TIPOS = [];
 let tipoPorId = {};
 let cursos = [];
 let cursoPorId = {};
+let LINKS_UTEIS = [];
+let VALOR_MATRICULA = null; // { graduacao: 50, pos: 30 }: valor pago ao colaborador por matrícula
 
 // ---------------------------------------------------------------- base
 
@@ -59,6 +61,8 @@ function aplicarDados(d) {
     .map((c) => ({ ...c, id: c.id || slug(`${c.tipo}-${c.nome}-${c.grau || ''}`) }))
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   cursoPorId = Object.fromEntries(cursos.map((c) => [c.id, c]));
+  LINKS_UTEIS = Array.isArray(d.LINKS_UTEIS) ? d.LINKS_UTEIS.filter((l) => l && l.url) : [];
+  VALOR_MATRICULA = d.VALOR_MATRICULA || null;
 }
 
 // ---------------------------------------------------------------- valores
@@ -206,17 +210,24 @@ function renderAvisos() {
   $('#avisos').innerHTML = avisos.join('');
 }
 
+const ehGestora = () => String(estado.usuario?.email || '').toLowerCase() === 'agaleriacampos@gmail.com';
+
+// Links úteis (ex.: Central de Polos): vêm dos dados da campanha, então só aparecem depois de entrar.
+const linksUteisHtml = () =>
+  LINKS_UTEIS.map(
+    (l) => `<a class="btn btn-topo" href="${esc(l.url)}" target="_blank" rel="noopener">${l.icone ? `${esc(l.icone)} ` : ''}${esc(l.rotulo || 'Abrir')} ↗</a>`,
+  ).join('');
+
 function renderUsuario() {
   const el = $('#usuario');
   const { store, usuario } = estado;
   if (!store) {
     el.innerHTML = '';
   } else if (store.modo === 'demo') {
-    el.innerHTML = '<span class="usuario-nome">Modo demonstração</span>';
+    el.innerHTML = `${linksUteisHtml()}<span class="usuario-nome">Modo demonstração</span>`;
   } else if (usuario) {
     // Atalho para a página de cobranças: só para a gestora (as regras do Firestore também garantem isso).
-    const gestora = String(usuario.email || '').toLowerCase() === 'agaleriacampos@gmail.com';
-    el.innerHTML = `${gestora ? '<a class="btn btn-topo" href="cobrancas.html">💰 Cobranças</a>' : ''}
+    el.innerHTML = `${linksUteisHtml()}${ehGestora() ? '<a class="btn btn-topo" href="cobrancas.html">💰 Cobranças</a>' : ''}
       <button type="button" class="usuario-nome usuario-editar" data-acao="editar-nome" title="${esc(usuario.email)} · toque para editar seu nome">${esc(usuario.nome)} ✏️</button>
       <button type="button" class="btn btn-topo" data-acao="sair">Sair</button>`;
   } else {
@@ -518,9 +529,31 @@ function renderLeads() {
 
 const qtdMatriculas = (l) => Math.max(1, Math.round(Number(l.matriculas) || 1));
 
+// Tipo de cada matrícula (valor pago ao colaborador: ver VALOR_MATRICULA nos dados da campanha).
+// 2ª Graduação e Transferência contam como Graduação.
+const TIPOS_MATRICULA = [
+  { id: 'graduacao', nome: 'Graduação', icone: '🎓' },
+  { id: 'pos', nome: 'Pós-graduação', icone: '📚' },
+];
+const tipoMatriculaValido = (t) => TIPOS_MATRICULA.some((x) => x.id === t);
+
+// Quantas matrículas de cada tipo o lead tem (as antigas, sem tipo, ficam em "semTipo").
+function tiposDoLead(l) {
+  const n = qtdMatriculas(l);
+  const tipos = (Array.isArray(l.matriculasTipos) ? l.matriculasTipos : []).slice(0, n);
+  const grad = tipos.filter((t) => t === 'graduacao').length;
+  const pos = tipos.filter((t) => t === 'pos').length;
+  return { n, grad, pos, semTipo: n - grad - pos };
+}
+
+const valorMatriculas = (c) => (VALOR_MATRICULA ? c.grad * (Number(VALOR_MATRICULA.graduacao) || 0) + c.pos * (Number(VALOR_MATRICULA.pos) || 0) : null);
+
+const resumoTipos = (c) =>
+  [c.grad && `🎓 ${c.grad} Grad.`, c.pos && `📚 ${c.pos} Pós`, c.semTipo && `⚠️ ${c.semTipo} sem tipo`].filter(Boolean).join(' · ');
+
 function matriculasDoMes(ano, mes) {
   const porUsuario = new Map();
-  let total = 0;
+  const total = { n: 0, grad: 0, pos: 0, semTipo: 0 };
   for (const l of estado.leads) {
     if (statusDe(l) !== 'matriculado') continue;
     const quando = l.matriculadoEm || l.atualizadoEm;
@@ -528,12 +561,17 @@ function matriculasDoMes(ano, mes) {
     const d = new Date(quando);
     if (d.getFullYear() !== ano || d.getMonth() !== mes) continue;
     // Matrículas antigas (antes do registro de quem matriculou) contam para quem atualizou o lead.
-    const quem = l.matriculadoPor ? estado.perfis[l.matriculadoPor] || 'Usuário sem nome' : l.atualizadoPor || 'Sem registro';
-    const n = qtdMatriculas(l);
-    porUsuario.set(quem, (porUsuario.get(quem) || 0) + n);
-    total += n;
+    const nome = l.matriculadoPor ? estado.perfis[l.matriculadoPor] || 'Usuário sem nome' : l.atualizadoPor || 'Sem registro';
+    const chave = l.matriculadoPor || `nome:${nome}`;
+    if (!porUsuario.has(chave)) porUsuario.set(chave, { nome, uid: l.matriculadoPor || null, n: 0, grad: 0, pos: 0, semTipo: 0 });
+    const item = porUsuario.get(chave);
+    const c = tiposDoLead(l);
+    for (const k of ['n', 'grad', 'pos', 'semTipo']) {
+      item[k] += c[k];
+      total[k] += c[k];
+    }
   }
-  return { ranking: [...porUsuario].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'pt-BR')), total };
+  return { ranking: [...porUsuario.values()].sort((a, b) => b.n - a.n || a.nome.localeCompare(b.nome, 'pt-BR')), total };
 }
 
 function renderPlacar() {
@@ -541,6 +579,15 @@ function renderPlacar() {
   const hoje = new Date();
   const ehMesAtual = ano === hoje.getFullYear() && mes === hoje.getMonth();
   const { ranking, total } = matriculasDoMes(ano, mes);
+  // Valor a receber: a gestora vê o de todos; cada colaborador vê só o seu.
+  const veValor = (item) => VALOR_MATRICULA && (ehGestora() || (item.uid && item.uid === estado.usuario?.uid));
+  const valor = (c) => `<span class="placar-valor" title="🎓 ${reais(Number(VALOR_MATRICULA.graduacao) || 0)} por Graduação · 📚 ${reais(Number(VALOR_MATRICULA.pos) || 0)} por Pós">${reais(valorMatriculas(c))}</span>`;
+  const linha = (item, i) => `
+    <div class="placar-item">
+      <span class="placar-nome">${i === 0 ? '🥇 ' : ''}${esc(item.nome)}<span class="placar-tipos">${esc(resumoTipos(item))}</span></span>
+      ${veValor(item) ? valor(item) : ''}
+      <span class="placar-n">${item.n}</span>
+    </div>`;
   $('#placar').innerHTML = `
     <div class="placar-topo">
       <button type="button" class="btn btn-mini" data-acao="mes-anterior" aria-label="Mês anterior">◀</button>
@@ -550,14 +597,27 @@ function renderPlacar() {
     ${
       ranking.length
         ? `<div class="placar-lista">
-            ${ranking.map(([nome, n], i) => `<div class="placar-item"><span class="placar-nome">${i === 0 ? '🥇 ' : ''}${esc(nome)}</span><span class="placar-n">${n}</span></div>`).join('')}
-            <div class="placar-item placar-total"><span class="placar-nome">Total</span><span class="placar-n">${total}</span></div>
-          </div>`
+            ${ranking.map(linha).join('')}
+            <div class="placar-item placar-total">
+              <span class="placar-nome">Total<span class="placar-tipos">${esc(resumoTipos(total))}</span></span>
+              ${VALOR_MATRICULA && ehGestora() ? valor(total) : ''}
+              <span class="placar-n">${total.n}</span>
+            </div>
+          </div>
+          ${total.semTipo ? '<p class="pequeno placar-aviso">⚠️ Matrículas sem tipo não entram no valor: edite o lead em Matriculado e marque Graduação ou Pós.</p>' : ''}`
         : '<p class="pequeno">Nenhuma matrícula registrada neste mês ainda.</p>'
     }`;
 }
 
 // ---------- funil
+
+function linhaTiposLead(l) {
+  const c = tiposDoLead(l);
+  if (c.semTipo) {
+    return `<button type="button" class="cob-sem-data lead-sem-tipo" data-acao="editar-lead" data-id="${esc(l.id)}">⚠️ Informar o tipo da matrícula</button>`;
+  }
+  return `<p class="lead-tipos">${esc(resumoTipos(c))}</p>`;
+}
 
 function cardLead(l) {
   const st = statusDe(l);
@@ -574,6 +634,7 @@ function cardLead(l) {
         <h4>${titulo}</h4>
         ${st === 'matriculado' ? `<span class="cob-qtd lead-matr">${n} ${n === 1 ? 'matrícula' : 'matrículas'}</span>` : ''}
       </div>
+      ${st === 'matriculado' ? linhaTiposLead(l) : ''}
       ${tel}
       ${l.obs ? `<p class="cob-obs">${esc(l.obs)}</p>` : ''}
       ${meta ? `<p class="cob-meta" title="Criado em ${esc(dataHora(l.criadoEm))}${l.criadoPor ? ` por ${esc(l.criadoPor)}` : ''}">${meta}</p>` : ''}
@@ -718,11 +779,37 @@ function abrirFormLead(lead, opcoes = {}) {
   f.matriculas.value = lead?.matriculas || 1;
   f.obs.value = lead?.obs || '';
   $('#campoMatriculas').hidden = st !== 'matriculado';
+  renderTiposMatricula(Array.isArray(lead?.matriculasTipos) ? lead.matriculasTipos : []);
   $('#leadDicaMatricula').hidden = !estado.registrandoMatricula;
   $('#btnExcluirLead').hidden = !lead;
   $('#dlgLead').showModal();
   (estado.registrandoMatricula ? f.nome : f.telefone).focus();
 }
+
+// Uma linha por matrícula, para marcar Graduação ou Pós (obrigatório no status Matriculado).
+// Só existe no formulário quando o status é Matriculado (assim não trava o "Salvar" nos outros status).
+function renderTiposMatricula(valores) {
+  const f = $('#formLead');
+  const matriculado = f.status.value === 'matriculado';
+  $('#campoTiposMatricula').hidden = !matriculado;
+  if (!matriculado) {
+    $('#listaTiposMatricula').innerHTML = '';
+    return;
+  }
+  const n = Math.min(20, Math.max(1, Math.round(Number(f.matriculas.value) || 1)));
+  $('#campoTiposMatricula legend').textContent = n === 1 ? 'Tipo da matrícula *' : 'Tipo de cada matrícula *';
+  $('#listaTiposMatricula').innerHTML = Array.from({ length: n }, (_, i) => `
+    <div class="tipo-matr-linha" role="radiogroup" aria-label="Matrícula ${i + 1}">
+      ${n > 1 ? `<span class="tipo-matr-n">${i + 1}ª</span>` : ''}
+      ${TIPOS_MATRICULA.map(
+        (t) => `<label class="opcao-tipo"><input type="radio" name="tipoMatricula${i}" value="${t.id}" required ${valores[i] === t.id ? 'checked' : ''}> ${t.icone} ${esc(t.nome)}</label>`,
+      ).join('')}
+    </div>`).join('');
+}
+
+// Tipos marcados agora no formulário (mantém as escolhas ao mudar a quantidade).
+const tiposMarcados = () =>
+  Array.from($('#listaTiposMatricula').querySelectorAll('.tipo-matr-linha'), (linha) => linha.querySelector('input:checked')?.value || '');
 
 async function salvarLead(e) {
   e.preventDefault();
@@ -740,15 +827,33 @@ async function salvarLead(e) {
   }
   const status = f.status.value;
   const dados = { telefone, status, nome: f.nome.value.trim(), obs: f.obs.value.trim() };
-  if (status === 'matriculado') dados.matriculas = Math.min(20, Math.max(1, Math.round(Number(f.matriculas.value) || 1)));
+  if (status === 'matriculado') {
+    dados.matriculas = Math.min(20, Math.max(1, Math.round(Number(f.matriculas.value) || 1)));
+    const tipos = tiposMarcados().slice(0, dados.matriculas);
+    if (tipos.length < dados.matriculas || !tipos.every(tipoMatriculaValido)) {
+      toast(dados.matriculas === 1 ? 'Marque se a matrícula é de Graduação ou Pós' : 'Marque Graduação ou Pós em cada matrícula', 'erro');
+      $('#listaTiposMatricula input:not(:checked)')?.focus();
+      return;
+    }
+    dados.matriculasTipos = tipos;
+  }
   const anterior = estado.leads.find((l) => l.id === id);
   // Nova matrícula: quando o lead entra em "Matriculado" (registra data e quem matriculou, para o placar).
   const novaMatricula = status === 'matriculado' && !(anterior && statusDe(anterior) === 'matriculado' && anterior.matriculadoEm);
   estado.registrandoMatricula = false;
   $('#dlgLead').close();
+  const gravar = (d) => (id ? estado.store.atualizar(id, d, { matricula: novaMatricula }) : estado.store.criar(d, { matricula: novaMatricula }));
   try {
-    if (id) await estado.store.atualizar(id, dados, { matricula: novaMatricula });
-    else await estado.store.criar(dados, { matricula: novaMatricula });
+    try {
+      await gravar(dados);
+    } catch (err) {
+      // Regras do Firestore ainda sem o campo do tipo: salva a matrícula sem ele, para não travar o colaborador.
+      if (err.code !== 'permission-denied' || !dados.matriculasTipos) throw err;
+      const { matriculasTipos, ...semTipos } = dados;
+      await gravar(semTipos);
+      toast('Matrícula salva, mas sem o tipo: a gestora precisa publicar as regras novas do Firestore.', 'erro');
+      return;
+    }
     toast(novaMatricula ? '🎉 Matrícula registrada!' : id ? 'Lead atualizado' : 'Lead cadastrado');
   } catch (err) {
     console.error(err);
@@ -834,7 +939,7 @@ function exportarCsv() {
     const s = String(v ?? '');
     return `"${(/^[=+\-@\t\r]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
   };
-  const cabecalho = ['Nome', 'WhatsApp', 'Status', 'Matrículas', 'Matriculado em', 'Observação', 'Criado em', 'Criado por', 'Atualizado em', 'Atualizado por'];
+  const cabecalho = ['Nome', 'WhatsApp', 'Status', 'Matrículas', 'Graduação', 'Pós-graduação', 'Sem tipo', 'Matriculado em', 'Observação', 'Criado em', 'Criado por', 'Atualizado em', 'Atualizado por'];
   const linhas = [...estado.leads]
     .sort((a, b) => (a.criadoEm || 0) - (b.criadoEm || 0))
     .map((l) => [
@@ -842,6 +947,9 @@ function exportarCsv() {
       l.telefone,
       statusPorId[statusDe(l)].nome,
       statusDe(l) === 'matriculado' ? qtdMatriculas(l) : '',
+      statusDe(l) === 'matriculado' ? tiposDoLead(l).grad : '',
+      statusDe(l) === 'matriculado' ? tiposDoLead(l).pos : '',
+      statusDe(l) === 'matriculado' ? tiposDoLead(l).semTipo || '' : '',
       statusDe(l) === 'matriculado' ? dataHora(l.matriculadoEm || l.atualizadoEm) : '',
       l.obs,
       dataHora(l.criadoEm),
@@ -955,7 +1063,10 @@ document.addEventListener('click', (e) => {
 
 $('#formLead').status.addEventListener('change', (e) => {
   $('#campoMatriculas').hidden = e.target.value !== 'matriculado';
+  const lead = estado.leads.find((l) => l.id === estado.editandoId);
+  renderTiposMatricula(Array.isArray(lead?.matriculasTipos) ? lead.matriculasTipos : []);
 });
+$('#formLead').matriculas.addEventListener('input', () => renderTiposMatricula(tiposMarcados()));
 // Fechou o cadastro sem salvar (ex.: arrastou para "Matriculado" e cancelou): o card volta para onde estava.
 $('#dlgLead').addEventListener('close', () => {
   estado.registrandoMatricula = false;
@@ -1085,6 +1196,7 @@ function abrirApp() {
   appAberto = true;
   $('#telaAcesso').hidden = true;
   $('#app').hidden = false;
+  renderUsuario(); // agora com os links úteis dos dados da campanha
   renderTopo();
   renderAvisos();
   renderMatriculas();

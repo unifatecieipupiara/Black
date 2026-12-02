@@ -493,7 +493,7 @@ function renderCampanha() {
       <img class="campanha-img" src="${esc(CAMPANHA.imagem)}" alt="Arte da campanha Black Friday" loading="lazy">
       <div class="campanha-corpo">
         <h3 class="curso-titulo">📣 ${esc(CAMPANHA.titulo)}</h3>
-        <p class="curso-sub">Imagem + texto com o link para todos os cursos. Ideal para o primeiro contato.</p>
+        <p class="curso-sub">Imagem + texto da campanha. Ideal para o primeiro contato.</p>
         <div class="card-acoes">
           ${compartilhar ? '<button type="button" class="btn btn-primario" data-acao="campanha-enviar">📤 Enviar com imagem</button>' : ''}
           <button type="button" class="btn ${compartilhar ? '' : 'btn-primario'}" data-acao="campanha-copiar-texto">📋 Copiar texto</button>

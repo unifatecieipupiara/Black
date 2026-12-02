@@ -1,7 +1,7 @@
-import { FIREBASE_CONFIG } from './config.js';
-import { criarArmazenamento } from './armazenamento.js';
-import { abrirDados, ChaveIncorreta, formatoDeChaveValido } from './cofre.js';
-import Sortable from './vendor/sortable.esm.js';
+import { FIREBASE_CONFIG } from './config.js?v=202612021428';
+import { criarArmazenamento } from './armazenamento.js?v=202612021428';
+import { abrirDados, ChaveIncorreta, formatoDeChaveValido } from './cofre.js?v=202612021428';
+import Sortable from './vendor/sortable.esm.js?v=202612021428';
 import {
   $,
   esc,
@@ -17,7 +17,7 @@ import {
   alvoWhats,
   dataHora,
   primeiroNome,
-} from './util.js';
+} from './util.js?v=202612021428';
 
 // Dados da campanha: só existem depois do login (vêm criptografados — ver cofre.js).
 let POLO = {};
@@ -275,6 +275,7 @@ function cardMatricula(t) {
   const cupons = (t.cupons || []).filter((c) => c.codigo);
   return `
       <article class="card-matricula tipo-${esc(t.id)}" role="tabpanel" aria-label="${esc(t.nome)}">
+        <h3 class="card-matr-titulo">${esc(t.nome)}</h3>
         <div class="card-matr-coluna">
           ${t.subtitulo ? `<p class="card-subtitulo">${esc(t.subtitulo)}</p>` : ''}
           ${
@@ -324,7 +325,7 @@ function renderMatriculas() {
   if (!tipoPorId[tipoMatriculaAtual]) tipoMatriculaAtual = tipoMatriculaInicial();
   $('#abasMatricula').innerHTML = TIPOS.map((t) => {
     const ativa = t.id === tipoMatriculaAtual;
-    return `<button type="button" role="tab" class="${ativa ? 'ativo' : ''}" aria-selected="${ativa}" aria-controls="cardsMatricula" data-acao="ver-tipo-matricula" data-tipo="${esc(t.id)}">${esc(t.nome)}</button>`;
+    return `<button type="button" role="tab" class="tipo-${esc(t.id)}${ativa ? ' ativo' : ''}" aria-selected="${ativa}" aria-controls="cardsMatricula" data-acao="ver-tipo-matricula" data-tipo="${esc(t.id)}">${ativa ? '✔ ' : ''}${esc(t.nome)}</button>`;
   }).join('');
   const t = tipoPorId[tipoMatriculaAtual];
   $('#cardsMatricula').innerHTML = t ? cardMatricula(t) : '';

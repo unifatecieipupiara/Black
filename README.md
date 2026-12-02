@@ -101,6 +101,17 @@ No GitHub: repositório → **Settings** → **Pages** → em *Build and deploym
 *Deploy from a branch*, branch **`main`**, pasta **`/ (root)`** → *Save*.
 Em 1–2 minutos o site fica disponível em <https://unifatecieipupiara.github.io/Black/>.
 
+## Publicar mudanças no código (versão dos arquivos)
+
+Os dados criptografados são sempre baixados de novo, mas o navegador guarda o código (`js/`) e o
+estilo (`css/`) em cache. Para ninguém ficar com código antigo misturado com dados novos, as páginas
+carregam esses arquivos com um número de versão (`?v=…`). Ao mudar o código ou o estilo, antes de
+publicar, rode:
+
+```bash
+node ferramentas/versao.mjs
+```
+
 ## Editar cursos, valores, vouchers e mensagens
 
 Os dados ficam em `js/dados.js`, que **nunca vai para o GitHub** (está no `.gitignore`); no

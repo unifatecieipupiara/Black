@@ -19,9 +19,10 @@ export function formatoDeChaveValido(chave) {
 
 export class ChaveIncorreta extends Error {}
 
-export async function abrirDados(chave) {
+// "arquivo": outro arquivo criptografado com a mesma chave (ex.: js/segunda.enc.json).
+export async function abrirDados(chave, arquivo = ARQUIVO) {
   if (!formatoDeChaveValido(chave)) throw new ChaveIncorreta('Formato de chave inválido.');
-  const resposta = await fetch(ARQUIVO, { cache: 'no-store' });
+  const resposta = await fetch(arquivo, { cache: 'no-store' });
   if (!resposta.ok) throw new Error(`Não foi possível baixar os dados (erro ${resposta.status}).`);
   const { iv, dados } = await resposta.json();
   const k = await crypto.subtle.importKey('raw', deBase64(chave), 'AES-GCM', false, ['decrypt']);

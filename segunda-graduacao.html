@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Cursos de 2ª Graduação · UniFatecie</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%230d0d10'/><text x='32' y='42' font-size='24' font-family='Arial' font-weight='700' text-anchor='middle' fill='%23ffc21a'>2ª</text></svg>">
+  <link rel="stylesheet" href="css/estilo.css?v=202612021612">
+</head>
+<body>
+  <header class="topo">
+    <div class="topo-int">
+      <div class="marca">
+        <span class="selo">2ª<br>GRAD.</span>
+        <div>
+          <h1>Cursos de 2ª Graduação</h1>
+          <p>Graduação que a pessoa já tem → cursos que ela pode fazer</p>
+        </div>
+      </div>
+      <div id="usuario" class="usuario"></div>
+    </div>
+  </header>
+
+  <!-- Tela de acesso: só a equipe autorizada entra -->
+  <main id="telaAcesso" class="tela-acesso">
+    <div class="acesso-card" id="acessoConteudo" aria-live="polite">
+      <p>Carregando…</p>
+    </div>
+  </main>
+
+  <div id="app" hidden>
+    <main class="conteudo seg-conteudo">
+      <label class="seg-pergunta" for="segBusca">Qual graduação a pessoa já tem?</label>
+      <input type="search" id="segBusca" class="campo-busca seg-busca" placeholder="Digite o curso (ex.: Pedagogia, Direito, Gestão Comercial)…" autocomplete="off" spellcheck="false">
+      <p id="segDica" class="cob-dica seg-dica">Digite parte do nome do curso da 1ª graduação e escolha na lista.</p>
+      <div id="segSugestoes" class="seg-sugestoes" aria-live="polite"></div>
+      <section id="segResultado" class="seg-resultado" hidden aria-live="polite"></section>
+      <p id="segFonte" class="seg-fonte"></p>
+    </main>
+  </div>
+
+  <script type="module" src="js/segunda-graduacao.js?v=202612021612"></script>
+</body>
+</html>

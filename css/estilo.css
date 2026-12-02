@@ -683,3 +683,31 @@ body.cob-arrastando .cob-menu-item:not(.ativo) .cob-menu-btn { outline: 2px dash
 .form .dep-check { flex-direction: row; align-items: center; gap: 8px; font-weight: 500; }
 .form .dep-check input { width: auto; }
 .contador-alerta { background: var(--amarelo); color: var(--preto); font-weight: 800; }
+
+/* ---------- página "Cursos de 2ª Graduação" ---------- */
+
+.seg-conteudo { max-width: 900px; }
+.seg-pergunta { display: block; font-size: 1.15rem; font-weight: 700; margin: 4px 0 8px; }
+.seg-busca { width: 100%; font-size: 1.05rem; padding: 12px 14px; }
+.seg-dica { margin: 8px 0 0; }
+.seg-sugestoes { margin-top: 12px; }
+.seg-contagem { font-size: 0.85rem; color: var(--suave); margin-bottom: 6px; }
+.seg-lista { display: flex; flex-direction: column; gap: 6px; }
+.seg-sugestao { font: inherit; text-align: left; display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--borda); border-radius: 10px; padding: 10px 12px; cursor: pointer; box-shadow: var(--sombra); }
+.seg-sugestao:hover, .seg-sugestao:focus-visible { border-color: var(--t-segunda); outline: none; background: #f5f3ff; }
+.seg-n { flex-shrink: 0; font-size: 0.78rem; font-weight: 700; color: var(--t-segunda); background: #ede9fe; border-radius: 999px; padding: 2px 9px; }
+.seg-resultado { margin-top: 14px; background: var(--card); border-radius: var(--raio); box-shadow: var(--sombra); border-top: 5px solid var(--t-segunda); padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.seg-cabecalho { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.seg-rotulo { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--suave); }
+.seg-origem { font-size: 1.2rem; color: var(--t-segunda); }
+.seg-total { color: var(--suave); margin-top: 2px; }
+.seg-botoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.seg-grupo h3 { font-size: 1rem; display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.seg-cursos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; }
+.seg-cursos li { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: #f7f8fa; border-radius: 8px; padding: 8px 10px; font-size: 0.92rem; }
+.seg-duracao { flex-shrink: 0; font-size: 0.78rem; font-weight: 700; color: #374151; background: #e5e7eb; border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+.seg-fonte { margin-top: 18px; font-size: 0.75rem; color: var(--suave); }
+@media (max-width: 560px) {
+  .seg-botoes, .seg-botoes .btn { width: 100%; }
+  .seg-cursos { grid-template-columns: 1fr; }
+}

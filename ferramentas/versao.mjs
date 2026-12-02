@@ -13,8 +13,8 @@ const versao =
   `${agora.getFullYear()}${doisDigitos(agora.getMonth() + 1)}${doisDigitos(agora.getDate())}${doisDigitos(agora.getHours())}${doisDigitos(agora.getMinutes())}`;
 if (!/^[\w-]+$/.test(versao)) throw new Error(`Versão inválida: ${versao}`);
 
-const PAGINAS = ['index.html', 'cobrancas.html', 'depoimentos.html'];
-const MODULOS = ['js/app.js', 'js/cobrancas.js', 'js/depoimentos.js'];
+const PAGINAS = ['index.html', 'cobrancas.html', 'depoimentos.html', 'segunda-graduacao.html'];
+const MODULOS = ['js/app.js', 'js/cobrancas.js', 'js/depoimentos.js', 'js/segunda-graduacao.js'];
 
 let trocas = 0;
 async function atualizar(arquivo, regras) {

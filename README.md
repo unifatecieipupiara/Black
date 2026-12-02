@@ -101,6 +101,20 @@ No GitHub: repositório → **Settings** → **Pages** → em *Build and deploym
 *Deploy from a branch*, branch **`main`**, pasta **`/ (root)`** → *Save*.
 Em 1–2 minutos o site fica disponível em <https://unifatecieipupiara.github.io/Black/>.
 
+## Cursos de 2ª Graduação (pré-requisitos)
+
+A página [`segunda-graduacao.html`](segunda-graduacao.html) (botão "🔎 Cursos por graduação" na aba
+2ª Graduação do painel) mostra, a partir da graduação que a pessoa já tem, os cursos de 2ª Graduação que
+ela pode fazer e a duração, sem valores. Tem botão para copiar a lista e mandar no WhatsApp.
+
+Os dados vêm do ANEXO II do regulamento "Portador de Diploma" e ficam criptografados em
+`js/segunda.enc.json` (mesma chave do painel). Para atualizar com um regulamento novo:
+
+```bash
+python3 -I ferramentas/segunda_graduacao.py caminho/do/regulamento.pdf
+CHAVE_DADOS='<chave>' node ferramentas/dados.mjs fechar segunda
+```
+
 ## Publicar mudanças no código (versão dos arquivos)
 
 Os dados criptografados são sempre baixados de novo, mas o navegador guarda o código (`js/`) e o

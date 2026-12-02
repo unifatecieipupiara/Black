@@ -4,6 +4,9 @@
 //   CHAVE_DADOS=<chave> node ferramentas/dados.mjs fechar   → criptografa js/dados.js em js/dados.enc.json
 //   node ferramentas/dados.mjs nova-chave                   → gera uma chave nova
 //
+// Outros arquivos criptografados com a mesma chave: informe o nome depois do comando.
+//   CHAVE_DADOS=<chave> node ferramentas/dados.mjs fechar segunda   → js/segunda.js → js/segunda.enc.json
+//
 // A chave é a mesma salva no Firestore em config/acesso (campo "chave").
 
 import { readFile, writeFile } from 'node:fs/promises';
@@ -12,8 +15,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const ABERTO = path.join(raiz, 'js', 'dados.js');
-const FECHADO = path.join(raiz, 'js', 'dados.enc.json');
+const nome = process.argv[3] || 'dados';
+if (!/^[a-z][\w-]*$/.test(nome)) throw new Error(`Nome de arquivo inválido: ${nome}`);
+const ABERTO = path.join(raiz, 'js', `${nome}.js`);
+const FECHADO = path.join(raiz, 'js', `${nome}.enc.json`);
 
 const b64 = (bytes) => Buffer.from(bytes).toString('base64');
 const deB64 = (texto) => new Uint8Array(Buffer.from(String(texto).trim().replace(/-/g, '+').replace(/_/g, '/'), 'base64'));
@@ -49,7 +54,7 @@ const comandos = {
 
 const cmd = process.argv[2];
 if (!comandos[cmd]) {
-  console.error('Uso: node ferramentas/dados.mjs abrir | fechar | nova-chave');
+  console.error('Uso: node ferramentas/dados.mjs abrir | fechar | nova-chave [nome, ex.: segunda]');
   process.exit(1);
 }
 comandos[cmd]().catch((e) => {

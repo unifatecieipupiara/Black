@@ -257,53 +257,88 @@ function renderUsuario() {
 // Dados antigos, com um link só ("link"), continuam funcionando.
 const linksDoTipo = (t) => (Array.isArray(t.links) && t.links.length ? t.links : t.link ? [{ rotulo: 'Acessar link', url: t.link }] : []);
 
-function renderMatriculas() {
-  $('#cardsMatricula').innerHTML = TIPOS.map((t) => {
-    const links = linksDoTipo(t);
-    return `
-      <article class="card-matricula tipo-${esc(t.id)}">
-        <h3>${esc(t.nome)}</h3>
-        ${t.subtitulo ? `<p class="card-subtitulo">${esc(t.subtitulo)}</p>` : ''}
-        ${
-          (t.cupons || []).filter((c) => c.codigo).length
-            ? t.cupons
-                .filter((c) => c.codigo)
-                .map(
-                  (c) => `
-        <div class="cupom">
-          <span class="cupom-rotulo">Voucher</span>
-          <span class="cupom-codigo">${esc(c.codigo)}</span>
-          <button type="button" class="btn btn-mini" data-acao="copiar-cupom" data-codigo="${esc(c.codigo)}" aria-label="Copiar voucher ${esc(c.codigo)}">Copiar</button>
-          ${c.descricao ? `<span class="cupom-desc">${esc(c.descricao)}</span>` : ''}
-        </div>`,
-                )
-                .join('')
-            : '<div class="cupom"><span class="cupom-rotulo">Voucher</span><span class="cupom-codigo">—</span></div>'
-        }
-        <div class="card-links">
+// Cards de matrícula em abas: uma aba por tipo; aparece só o card do tipo escolhido.
+const CHAVE_TIPO_MATRICULA = 'bf-tipo-matricula';
+let tipoMatriculaAtual = null;
+function tipoMatriculaInicial() {
+  try {
+    const salvo = localStorage.getItem(CHAVE_TIPO_MATRICULA);
+    if (tipoPorId[salvo]) return salvo;
+  } catch {
+    /* sem armazenamento local: tudo bem */
+  }
+  return TIPOS[0]?.id || null;
+}
+
+function cardMatricula(t) {
+  const links = linksDoTipo(t);
+  const cupons = (t.cupons || []).filter((c) => c.codigo);
+  return `
+      <article class="card-matricula tipo-${esc(t.id)}" role="tabpanel" aria-label="${esc(t.nome)}">
+        <div class="card-matr-coluna">
+          ${t.subtitulo ? `<p class="card-subtitulo">${esc(t.subtitulo)}</p>` : ''}
           ${
-            links.length
-              ? links
-                  .map((l) =>
-                    l.url
-                      ? `<a class="btn btn-primario" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.rotulo || 'Acessar link')} ↗</a>`
-                      : `<span class="sem-link">${esc(l.rotulo || 'Link')}: ainda não cadastrado</span>`,
+            cupons.length
+              ? cupons
+                  .map(
+                    (c) => `
+          <div class="cupom">
+            <span class="cupom-rotulo">Voucher</span>
+            <span class="cupom-codigo">${esc(c.codigo)}</span>
+            <button type="button" class="btn btn-mini" data-acao="copiar-cupom" data-codigo="${esc(c.codigo)}" aria-label="Copiar voucher ${esc(c.codigo)}">Copiar</button>
+            ${c.descricao ? `<span class="cupom-desc">${esc(c.descricao)}</span>` : ''}
+          </div>`,
                   )
                   .join('')
-              : '<span class="sem-link">Link ainda não cadastrado</span>'
+              : '<div class="cupom"><span class="cupom-rotulo">Voucher</span><span class="cupom-codigo">—</span></div>'
           }
         </div>
-        ${
-          (t.extras || []).some((x) => x.url)
-            ? `<div class="card-acoes">${t.extras
-                .filter((x) => x.url)
-                .map((x) => `<a class="btn" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.rotulo || 'Abrir')} ↗</a>`)
-                .join('')}</div>`
-            : ''
-        }
-        ${t.obs ? `<p class="card-obs">${esc(t.obs)}</p>` : ''}
+        <div class="card-matr-coluna">
+          <div class="card-links">
+            ${
+              links.length
+                ? links
+                    .map((l) =>
+                      l.url
+                        ? `<a class="btn btn-primario" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.rotulo || 'Acessar link')} ↗</a>`
+                        : `<span class="sem-link">${esc(l.rotulo || 'Link')}: ainda não cadastrado</span>`,
+                    )
+                    .join('')
+                : '<span class="sem-link">Link ainda não cadastrado</span>'
+            }
+          </div>
+          ${
+            (t.extras || []).some((x) => x.url)
+              ? `<div class="card-acoes">${t.extras
+                  .filter((x) => x.url)
+                  .map((x) => `<a class="btn" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.rotulo || 'Abrir')} ↗</a>`)
+                  .join('')}</div>`
+              : ''
+          }
+          ${t.obs ? `<p class="card-obs">${esc(t.obs)}</p>` : ''}
+        </div>
       </article>`;
+}
+
+function renderMatriculas() {
+  if (!tipoPorId[tipoMatriculaAtual]) tipoMatriculaAtual = tipoMatriculaInicial();
+  $('#abasMatricula').innerHTML = TIPOS.map((t) => {
+    const ativa = t.id === tipoMatriculaAtual;
+    return `<button type="button" role="tab" class="${ativa ? 'ativo' : ''}" aria-selected="${ativa}" aria-controls="cardsMatricula" data-acao="ver-tipo-matricula" data-tipo="${esc(t.id)}">${esc(t.nome)}</button>`;
   }).join('');
+  const t = tipoPorId[tipoMatriculaAtual];
+  $('#cardsMatricula').innerHTML = t ? cardMatricula(t) : '';
+}
+
+function verTipoMatricula(id) {
+  if (!tipoPorId[id]) return;
+  tipoMatriculaAtual = id;
+  try {
+    localStorage.setItem(CHAVE_TIPO_MATRICULA, id);
+  } catch {
+    /* sem armazenamento local: tudo bem */
+  }
+  renderMatriculas();
 }
 
 // ---------------------------------------------------------------- cursos
@@ -1071,6 +1106,8 @@ function mudarAba(aba) {
 async function executarAcao(acao, el) {
   const { store } = estado;
   switch (acao) {
+    case 'ver-tipo-matricula':
+      return verTipoMatricula(el.dataset.tipo);
     case 'copiar-cupom':
       return copiar(el.dataset.codigo, 'Voucher copiado!');
     case 'filtro-tipo':

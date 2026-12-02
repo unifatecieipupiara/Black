@@ -331,6 +331,7 @@ p { margin: 0; }
   align-items: start;
 }
 .campanha-img { width: 100%; height: auto; border-radius: 10px; display: block; }
+.card-campanha.sem-imagem { grid-template-columns: 1fr; }
 .campanha-corpo { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .campanha-dica { font-size: 0.8rem; color: #a1a1aa; }
 .card-campanha .btn { background: transparent; border-color: #3f3f46; color: #f4f4f5; }
@@ -347,6 +348,8 @@ p { margin: 0; }
   .card-campanha .campanha-dica { grid-column: 1 / -1; }
   .card-campanha .card-acoes .btn { flex: 1 1 calc(50% - 8px); padding: 8px 6px; font-size: 0.85rem; }
   .card-campanha .card-acoes .btn-primario { flex-basis: 100%; }
+  .card-campanha.sem-imagem .curso-titulo, .card-campanha.sem-imagem .curso-sub { grid-column: 1 / -1; }
+  .card-campanha.sem-imagem .card-acoes .btn-primario { flex-basis: calc(50% - 8px); }
 }
 .msg-dica { background: #fff4d6; color: #7a4b00; border-radius: 8px; padding: 8px 12px; font-size: 0.85rem; line-height: 1.4; }
 .msg-aviso { background: #fee2e2; color: #991b1b; border-radius: 8px; padding: 8px 12px; font-size: 0.88rem; font-weight: 600; }

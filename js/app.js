@@ -522,6 +522,22 @@ function renderCampanha() {
     el.innerHTML = '';
     return;
   }
+  // Campanha só com texto (sem "imagem" nos dados): sem foto, sem botões de imagem.
+  if (!CAMPANHA.imagem) {
+    el.innerHTML = `
+    <article class="card-campanha sem-imagem">
+      <div class="campanha-corpo">
+        <h3 class="curso-titulo">📣 ${esc(CAMPANHA.titulo)}</h3>
+        <p class="curso-sub">Texto da campanha. Ideal para o primeiro contato.</p>
+        <div class="card-acoes">
+          <button type="button" class="btn btn-primario" data-acao="campanha-copiar-texto">📋 Copiar texto</button>
+          <button type="button" class="btn" data-acao="campanha-personalizar">💬 Personalizar</button>
+        </div>
+        <p class="campanha-dica">Copie o texto e cole na conversa do WhatsApp, ou toque em “Personalizar” para informar o número do lead e abrir a conversa direto.</p>
+      </div>
+    </article>`;
+    return;
+  }
   const compartilhar = podeCompartilharImagem();
   el.innerHTML = `
     <article class="card-campanha">
@@ -1031,7 +1047,7 @@ function atualizarMensagem() {
   $('#msgTexto').rows = ehCampanha ? 4 : 14;
   // O WhatsApp não aceita, vindo de um site, imagem + número ao mesmo tempo.
   const dica = $('#msgDica');
-  dica.hidden = !ehCampanha;
+  dica.hidden = !ehCampanha || !CAMPANHA?.imagem; // a dica é sobre enviar a imagem
   dica.textContent = doisPassos
     ? 'O WhatsApp não deixa um site mandar imagem direto para um número. Faça em 2 passos: 1️⃣ toque em "Enviar texto", envie e volte aqui; 2️⃣ toque em "Enviar imagem" e escolha a conversa do lead, que vai estar em primeiro na lista.'
     : 'O WhatsApp não deixa um site mandar imagem direto para um número. Abra a conversa pelo botão do WhatsApp e depois cole a imagem (botão "Copiar imagem" no card da campanha).';

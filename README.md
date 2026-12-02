@@ -107,11 +107,13 @@ A página [`segunda-graduacao.html`](segunda-graduacao.html) (botão "🔎 Curso
 2ª Graduação do painel) mostra, a partir da graduação que a pessoa já tem, os cursos de 2ª Graduação que
 ela pode fazer e a duração, sem valores. Tem botão para copiar a lista e mandar no WhatsApp.
 
-Os dados vêm do ANEXO II do regulamento "Portador de Diploma" e ficam criptografados em
-`js/segunda.enc.json` (mesma chave do painel). Para atualizar com um regulamento novo:
+Quem pode fazer cada curso vem do ANEXO II do regulamento "Portador de Diploma"; duração, ficha
+financeira, carga horária do curso e do estágio vêm da planilha "Regulamento de oferta" (CSV). Cursos
+ou períodos que não estão na planilha aparecem com a duração do regulamento e "CH não informada".
+Tudo fica criptografado em `js/segunda.enc.json` (mesma chave do painel). Para atualizar:
 
 ```bash
-python3 -I ferramentas/segunda_graduacao.py caminho/do/regulamento.pdf
+python3 -I ferramentas/segunda_graduacao.py caminho/do/regulamento.pdf js/segunda.js --oferta caminho/da/planilha.csv
 CHAVE_DADOS='<chave>' node ferramentas/dados.mjs fechar segunda
 ```
 

@@ -1,12 +1,13 @@
 // Página "Cursos de 2ª Graduação": a pessoa já tem uma graduação → quais cursos de 2ª Graduação pode fazer.
-// Os dados vêm do ANEXO II do regulamento (js/segunda.enc.json), criptografados com a mesma chave
-// do painel (lida no Firestore, só para os e-mails autorizados). Sem valores: não muda a cada campanha.
+// Os dados vêm do ANEXO II do regulamento (quem pode fazer o quê) e da planilha de oferta (duração,
+// ficha financeira, CH do curso e CH do estágio), em js/segunda.enc.json, criptografados com a mesma
+// chave do painel (lida no Firestore, só para os e-mails autorizados). Sem valores em reais.
 // Para atualizar com um regulamento novo, veja ferramentas/segunda_graduacao.py.
 
-import { FIREBASE_CONFIG } from './config.js?v=202612021612';
-import { criarArmazenamento } from './armazenamento.js?v=202612021612';
-import { abrirDados, ChaveIncorreta } from './cofre.js?v=202612021612';
-import { $, esc, normalizar, copiar, primeiroNome } from './util.js?v=202612021612';
+import { FIREBASE_CONFIG } from './config.js?v=202612021717';
+import { criarArmazenamento } from './armazenamento.js?v=202612021717';
+import { abrirDados, ChaveIncorreta } from './cofre.js?v=202612021717';
+import { $, esc, normalizar, copiar, primeiroNome } from './util.js?v=202612021717';
 
 const ARQUIVO = new URL('./segunda.enc.json', import.meta.url);
 const GRAUS = [
@@ -26,7 +27,7 @@ const MAX_SUGESTOES = 40;
 
 let store = null;
 let usuario = null;
-let origens = []; // [{ nome, busca, cursos: [{ grau, curso, duracao }] }]
+let origens = []; // [{ nome, busca, cursos: [{ grau, curso, duracao, oferta }] }]
 let escolhida = null;
 
 // ---------------------------------------------------------------- dados
@@ -38,12 +39,30 @@ function prepararDados(d) {
     const curso = grau === 'Outros' ? nome : nome.replace(new RegExp(`^${grau}\\s+em\\s+`, 'i'), '');
     return { nome, grau, curso };
   });
+  const oferta = (d.OFERTA || []).map((o) => ({
+    duracao: o.duracao,
+    ficha: String(o.ficha || '').replace(/Mensalidades?/i, (m) => m.toLowerCase()),
+    ch: Number(o.ch) || 0,
+    chEstagio: Number(o.chEstagio) || 0,
+    semipresencial: Boolean(o.semipresencial),
+  }));
   origens = d.ORIGENS.map(([nome, lista]) => ({
     nome,
     busca: normalizar(nome),
-    cursos: lista.map(([i, t]) => ({ ...destinos[i], duracao: TEXTO_DURACAO[d.DURACOES[t]] || d.DURACOES[t] })),
+    cursos: lista.map(([i, t, k]) => ({
+      ...destinos[i],
+      // Com a planilha de oferta, a duração é a dela; sem ela, a do regulamento.
+      oferta: oferta[k] || null,
+      duracao: oferta[k]?.duracao || TEXTO_DURACAO[d.DURACOES[t]] || d.DURACOES[t],
+    })),
   }));
-  $('#segFonte').textContent = `Fonte: ${d.FONTE} (Anexo II – pré-requisitos). ${origens.length} graduações de origem · ${d.DESTINOS.length} cursos de 2ª Graduação.`;
+  $('#segFonte').textContent = [
+    `Quem pode fazer cada curso: ${d.FONTE} (Anexo II – pré-requisitos).`,
+    d.FONTE_OFERTA ? `Duração, ficha financeira e carga horária: ${d.FONTE_OFERTA}.` : '',
+    `${origens.length} graduações de origem · ${d.DESTINOS.length} cursos de 2ª Graduação.`,
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
 // Busca sem acento e sem diferenciar maiúsculas; todas as palavras digitadas precisam aparecer.
@@ -101,6 +120,33 @@ function renderSugestoes() {
     </div>`;
 }
 
+const horas = (n) => `${n.toLocaleString('pt-BR')}h`;
+
+// Etiquetas do curso: duração, ficha financeira, CH do curso, CH do estágio e semipresencial.
+function etiquetas(c) {
+  if (!c.oferta) {
+    return `<span class="seg-chip">⏱ ${esc(c.duracao)}</span><span class="seg-chip seg-chip-falta" title="Este curso/período não está na planilha de oferta: a duração é a do regulamento.">CH não informada</span>`;
+  }
+  const o = c.oferta;
+  return [
+    `<span class="seg-chip">⏱ ${esc(o.duracao)}</span>`,
+    o.ficha ? `<span class="seg-chip">🧾 ${esc(o.ficha)}</span>` : '',
+    o.ch ? `<span class="seg-chip">📚 CH ${horas(o.ch)}</span>` : '',
+    o.chEstagio ? `<span class="seg-chip">🏫 Estágio ${horas(o.chEstagio)}</span>` : '',
+    o.semipresencial ? '<span class="seg-chip seg-chip-semi">Semipresencial</span>' : '',
+  ].join('');
+}
+
+// Resumo do curso no texto do WhatsApp.
+function resumoCurso(c) {
+  if (!c.oferta) return c.duracao;
+  const o = c.oferta;
+  const duracao = o.duracao.charAt(0).toLowerCase() + o.duracao.slice(1);
+  return [duracao, o.ficha, o.ch ? `${horas(o.ch)}${o.chEstagio ? ` (estágio ${horas(o.chEstagio)})` : ''}` : '', o.semipresencial ? 'semipresencial' : '']
+    .filter(Boolean)
+    .join(' · ');
+}
+
 function grupos(o) {
   return [...GRAUS, { id: 'Outros', nome: 'Outros', icone: '📚' }]
     .map((g) => ({ ...g, cursos: o.cursos.filter((c) => c.grau === g.id).sort((a, b) => a.curso.localeCompare(b.curso, 'pt-BR')) }))
@@ -133,19 +179,19 @@ function renderResultado() {
       <section class="seg-grupo">
         <h3>${g.icone} ${esc(g.nome)} <span class="contador">${g.cursos.length}</span></h3>
         <ul class="seg-cursos">
-          ${g.cursos.map((c) => `<li><span>${esc(c.curso)}</span><span class="seg-duracao">⏱ ${esc(c.duracao)}</span></li>`).join('')}
+          ${g.cursos.map((c) => `<li><span class="seg-curso-nome">${esc(c.curso)}</span><span class="seg-chips">${etiquetas(c)}</span></li>`).join('')}
         </ul>
       </section>`,
       )
       .join('')}
-    <p class="cob-dica">A duração é a do regulamento para quem vem dessa graduação. Para a matrícula, o aluno apresenta o diploma e o histórico da 1ª graduação.</p>`;
+    <p class="cob-dica">Duração, ficha financeira, carga horária e estágio conforme a planilha de oferta. "CH não informada": o curso (ou esse período) não está na planilha, e a duração mostrada é a do regulamento. Para a matrícula, o aluno apresenta o diploma e o histórico da 1ª graduação.</p>`;
 }
 
 // Texto para mandar ao lead no WhatsApp (sem valores).
 function textoLista(o) {
   return [
     `Com a sua graduação (*${o.nome}*), você pode fazer a 2ª Graduação em:`,
-    ...grupos(o).flatMap((g) => ['', `${g.icone} *${g.nome}*`, ...g.cursos.map((c) => `• ${c.curso} (${c.duracao})`)]),
+    ...grupos(o).flatMap((g) => ['', `${g.icone} *${g.nome}*`, ...g.cursos.map((c) => `• ${c.curso} — ${resumoCurso(c)}`)]),
     '',
     'Me conta qual desses cursos te interessa! 😊',
   ].join('\n');

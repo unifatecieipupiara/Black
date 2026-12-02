@@ -704,8 +704,12 @@ body.cob-arrastando .cob-menu-item:not(.ativo) .cob-menu-btn { outline: 2px dash
 .seg-botoes { display: flex; flex-wrap: wrap; gap: 8px; }
 .seg-grupo h3 { font-size: 1rem; display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
 .seg-cursos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; }
-.seg-cursos li { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: #f7f8fa; border-radius: 8px; padding: 8px 10px; font-size: 0.92rem; }
-.seg-duracao { flex-shrink: 0; font-size: 0.78rem; font-weight: 700; color: #374151; background: #e5e7eb; border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+.seg-cursos li { display: flex; flex-direction: column; gap: 6px; background: #f7f8fa; border-radius: 8px; padding: 8px 10px; font-size: 0.92rem; }
+.seg-curso-nome { font-weight: 600; }
+.seg-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.seg-chip { font-size: 0.74rem; font-weight: 700; color: #374151; background: #e5e7eb; border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+.seg-chip-semi { color: #9a3412; background: #ffedd5; }
+.seg-chip-falta { color: var(--suave); background: transparent; border: 1px dashed #cfd4da; font-weight: 600; }
 .seg-fonte { margin-top: 18px; font-size: 0.75rem; color: var(--suave); }
 @media (max-width: 560px) {
   .seg-botoes, .seg-botoes .btn { width: 100%; }

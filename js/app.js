@@ -818,10 +818,13 @@ function opcoesCursos(selecionado, rotuloVazio) {
   return `<option value="">${esc(rotuloVazio)}</option>${campanha}${grupos}`;
 }
 
+// Tipos de ingresso para as mensagens dos cursos. "somenteCard" (ex.: Bolsa Maturidade) aparece só nos cards do topo.
 function opcoesTipos(selecionado, rotuloVazio) {
   return (
     (rotuloVazio !== undefined ? `<option value="">${esc(rotuloVazio)}</option>` : '') +
-    TIPOS.map((t) => `<option value="${esc(t.id)}" ${t.id === selecionado ? 'selected' : ''}>${esc(t.nome)}</option>`).join('')
+    TIPOS.filter((t) => !t.somenteCard)
+      .map((t) => `<option value="${esc(t.id)}" ${t.id === selecionado ? 'selected' : ''}>${esc(t.nome)}</option>`)
+      .join('')
   );
 }
 

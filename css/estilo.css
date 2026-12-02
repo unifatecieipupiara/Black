@@ -203,6 +203,7 @@ p { margin: 0; }
 .tipo-segunda { --cor-tipo: var(--t-segunda); }
 .tipo-pos { --cor-tipo: var(--t-pos); }
 .tipo-transferencia { --cor-tipo: var(--t-transferencia); }
+.tipo-maturidade { --cor-tipo: #a16207; }
 
 /* ---------- abas ---------- */
 

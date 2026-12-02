@@ -173,17 +173,24 @@ function montarMensagem({ cursoId, ingresso }) {
 
 // ---------------------------------------------------------------- topo e avisos
 
+// Topo: "titulo"/"subtitulo" dos dados, se houver (o nome do polo segue nas mensagens).
 function renderTopo() {
-  $('#tituloPolo').textContent = POLO.nome;
-  $('#subtitulo').textContent = [POLO.campanha, POLO.periodo].filter(Boolean).join(' · ');
-  document.title = `${POLO.campanha} · ${POLO.nome}`;
-  $('#rodape').textContent = `${POLO.nome} · ${POLO.campanha}`;
+  const titulo = POLO.titulo || POLO.nome;
+  const subtitulo = POLO.subtitulo ?? [POLO.campanha, POLO.periodo].filter(Boolean).join(' · ');
+  $('#tituloPolo').textContent = titulo;
+  $('#subtitulo').textContent = subtitulo;
+  $('#subtitulo').hidden = !subtitulo;
+  document.title = [POLO.campanha, titulo].filter(Boolean).join(' · ');
+  $('#rodape').textContent = [titulo, POLO.campanha].filter(Boolean).join(' · ');
 }
 
 function renderAvisos() {
   const avisos = [];
   const pendencias = [];
-  const semLink = TIPOS.filter((t) => !t.link).map((t) => t.nome);
+  const semLink = TIPOS.filter((t) => {
+    const links = linksDoTipo(t);
+    return !links.length || links.some((l) => !l.url);
+  }).map((t) => t.nome);
   const semCupom = TIPOS.filter((t) => !(t.cupons || []).some((c) => c.codigo)).map((t) => t.nome);
   const semCursos = TIPOS.filter((t) => ['graduacao', 'segunda', 'pos'].includes(t.id) && !cursos.some((c) => c.tipo === t.id)).map(
     (t) => t.nome,
@@ -246,12 +253,17 @@ function renderUsuario() {
 
 // ---------------------------------------------------------------- cards de matrícula
 
+// Links de matrícula do tipo: um por polo ("links": LINK IPUPIARA, LINK BARRA DO MENDES).
+// Dados antigos, com um link só ("link"), continuam funcionando.
+const linksDoTipo = (t) => (Array.isArray(t.links) && t.links.length ? t.links : t.link ? [{ rotulo: 'Acessar link', url: t.link }] : []);
+
 function renderMatriculas() {
   $('#cardsMatricula').innerHTML = TIPOS.map((t) => {
-    const temLink = Boolean(t.link);
+    const links = linksDoTipo(t);
     return `
       <article class="card-matricula tipo-${esc(t.id)}">
         <h3>${esc(t.nome)}</h3>
+        ${t.subtitulo ? `<p class="card-subtitulo">${esc(t.subtitulo)}</p>` : ''}
         ${
           (t.cupons || []).filter((c) => c.codigo).length
             ? t.cupons
@@ -268,18 +280,27 @@ function renderMatriculas() {
                 .join('')
             : '<div class="cupom"><span class="cupom-rotulo">Voucher</span><span class="cupom-codigo">—</span></div>'
         }
-        <div class="card-acoes">
+        <div class="card-links">
           ${
-            temLink
-              ? `<a class="btn btn-primario" href="${esc(t.link)}" target="_blank" rel="noopener">Acessar link ↗</a>`
+            links.length
+              ? links
+                  .map((l) =>
+                    l.url
+                      ? `<a class="btn btn-primario" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.rotulo || 'Acessar link')} ↗</a>`
+                      : `<span class="sem-link">${esc(l.rotulo || 'Link')}: ainda não cadastrado</span>`,
+                  )
+                  .join('')
               : '<span class="sem-link">Link ainda não cadastrado</span>'
           }
-          ${(t.extras || [])
-            .filter((x) => x.url)
-            .map((x) => `<a class="btn" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.rotulo || 'Abrir')} ↗</a>`)
-            .join('')}
         </div>
-        ${t.matricula ? `<p class="card-obs">Matrícula: <strong>${esc(t.matricula)}</strong></p>` : ''}
+        ${
+          (t.extras || []).some((x) => x.url)
+            ? `<div class="card-acoes">${t.extras
+                .filter((x) => x.url)
+                .map((x) => `<a class="btn" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.rotulo || 'Abrir')} ↗</a>`)
+                .join('')}</div>`
+            : ''
+        }
         ${t.obs ? `<p class="card-obs">${esc(t.obs)}</p>` : ''}
       </article>`;
   }).join('');

@@ -191,6 +191,9 @@ p { margin: 0; }
   overflow-wrap: anywhere;
 }
 .card-obs { font-size: 0.82rem; color: var(--suave); }
+.card-subtitulo { font-size: 0.85rem; color: var(--suave); margin-top: -4px; }
+.card-links { display: flex; flex-direction: column; gap: 8px; }
+.card-links .btn { width: 100%; justify-content: center; text-align: center; }
 .cupom-desc { grid-column: 1 / -1; font-size: 0.78rem; color: #3b414a; line-height: 1.35; }
 .card-acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
 .card-matricula .card-acoes { margin-top: 0; }

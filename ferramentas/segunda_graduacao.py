@@ -167,7 +167,12 @@ def escolher_oferta(destino, duracao_anexo, ofertas):
     mesmo_grau = [o for o in candidatas if o["grau"] == grau]
     candidatas = mesmo_grau or candidatas
     if grau == "Licenciatura":
-        # No regulamento, a licenciatura "para licenciados" é a de 2,5 anos; a de bacharéis/tecnólogos, a de 3 anos.
+        # Primeiro, a versão com a mesma duração do ANEXO II (ex.: "para licenciados", 1 ano).
+        iguais = [o for o in candidatas if meses(o["duracao"]) == meses(duracao_anexo)]
+        if len(iguais) == 1:
+            return iguais[0]
+        # Regulamentos com duas versões (versão 1 de 2027-1): "para licenciados" é a de 2,5 anos;
+        # a de bacharéis/tecnólogos, a de 3 anos.
         para_licenciados = meses(duracao_anexo) == 30
         candidatas = [o for o in candidatas if o["paraLicenciados"] == para_licenciados]
     if len(candidatas) == 1:

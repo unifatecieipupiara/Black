@@ -49,10 +49,15 @@ export function formatarTelefone(t) {
 }
 
 export function numeroWhats(t) {
-  let d = digitos(t).replace(/^0+/, '');
+  // Campo com mais de um número ("77 99999-0000 / 77 98888-0000"): usa o primeiro.
+  const primeiro = String(t ?? '').split(/[\/;,|]|\s+e\s+|\s+ou\s+/i).find((p) => digitos(p).length >= 8) ?? t;
+  let d = digitos(primeiro).replace(/^0+/, '');
   if (d.length === 10 || d.length === 11) d = `55${d}`;
   return d;
 }
+
+// Número que o WhatsApp entende: 55 + DDD + telefone (12 ou 13 dígitos).
+export const whatsValido = (t) => /^55\d{10,11}$/.test(numeroWhats(t));
 
 // No Android, os links abrem direto o WhatsApp Business (com.whatsapp.w4b).
 // Se o Business não estiver instalado, cai no link normal (wa.me).

@@ -2,8 +2,8 @@
 // Os alunos ficam no Firestore (coleção "cobrancas"); as regras liberam
 // leitura e escrita apenas para o e-mail da gestora.
 
-import { FIREBASE_CONFIG } from './config.js?v=202612021717';
-import Sortable from './vendor/sortable.esm.js?v=202612021717';
+import { FIREBASE_CONFIG } from './config.js?v=202612041628';
+import Sortable from './vendor/sortable.esm.js?v=202612041628';
 import {
   $,
   esc,
@@ -13,10 +13,11 @@ import {
   digitos,
   formatarTelefone,
   numeroWhats,
+  whatsValido,
   NO_ANDROID,
   linkWhats,
   primeiroNome,
-} from './util.js?v=202612021717';
+} from './util.js?v=202612041628';
 
 const GESTORA = 'agaleriacampos@gmail.com';
 // Polos atendidos. Alunos cadastrados antes do campo "polo" contam como o primeiro (Ipupiara).
@@ -1011,12 +1012,41 @@ function atualizarMensagem() {
   atualizarLinkWhats();
 }
 
+// Sem número (ou incompleto), o WhatsApp abre sem o contato: avisa e desativa o botão até ter DDD + número.
 function atualizarLinkWhats() {
   const botao = $('#msgWhats');
-  botao.href = linkWhats($('#msgTelefone').value, $('#msgTexto').value);
+  const telefone = $('#msgTelefone').value;
+  const valido = whatsValido(telefone);
+  if (valido) botao.href = linkWhats(telefone, $('#msgTexto').value);
+  else botao.removeAttribute('href');
+  botao.classList.toggle('desativado', !valido);
+  botao.setAttribute('aria-disabled', String(!valido));
   if (NO_ANDROID) {
     botao.removeAttribute('target');
     botao.textContent = '💬 Abrir no WhatsApp Business';
+  }
+  const aviso = $('#msgAvisoTel');
+  aviso.hidden = valido;
+  aviso.textContent = !digitos(telefone)
+    ? '⚠️ Este aluno não tem WhatsApp cadastrado. Digite o número com DDD para abrir a conversa (ou use "Copiar").'
+    : '⚠️ Número incompleto: digite com DDD, ex.: (77) 99999-9999.';
+  // Número novo digitado aqui: oferece salvar no cadastro do aluno.
+  const aluno = estado.alunos.find((a) => a.id === estado.msgAlunoId);
+  $('#msgSalvarTelCaixa').hidden = !(valido && aluno && numeroWhats(aluno.telefone) !== numeroWhats(telefone));
+}
+
+async function salvarTelefoneDaMensagem() {
+  const aluno = estado.alunos.find((a) => a.id === estado.msgAlunoId);
+  const telefone = formatarTelefone($('#msgTelefone').value);
+  if (!aluno || !whatsValido(telefone)) return;
+  try {
+    await F.updateDoc(F.doc(colecao, aluno.id), { telefone, atualizadoEm: F.serverTimestamp() });
+    $('#msgTelefone').value = telefone;
+    toast(`WhatsApp salvo no cadastro de ${primeiroNome(aluno.nome)}`);
+    atualizarLinkWhats();
+  } catch (err) {
+    console.error(err);
+    toast(`Erro ao salvar o WhatsApp: ${err.message || err}`, 'erro');
   }
 }
 
@@ -1066,6 +1096,8 @@ document.addEventListener('click', async (e) => {
       return verEtapa(el.dataset.etapa);
     case 'msg-copiar':
       return copiar($('#msgTexto').value, 'Mensagem copiada!');
+    case 'msg-salvar-tel':
+      return salvarTelefoneDaMensagem();
     case 'fechar-dialogo':
       return el.closest('dialog').close();
   }

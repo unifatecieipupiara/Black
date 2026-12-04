@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Cobranças · UniFatecie</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%230d0d10'/><text x='32' y='42' font-size='26' font-family='Arial' font-weight='700' text-anchor='middle' fill='%23ffc21a'>R$</text></svg>">
-  <link rel="stylesheet" href="css/estilo.css?v=202612021717">
+  <link rel="stylesheet" href="css/estilo.css?v=202612041628">
 </head>
 <body>
   <header class="topo">
@@ -127,8 +127,12 @@
           <select id="msgEtapa"></select>
         </label>
         <label>WhatsApp
-          <input id="msgTelefone" type="tel" inputmode="tel" autocomplete="off">
+          <input id="msgTelefone" type="tel" inputmode="tel" autocomplete="off" placeholder="(77) 99999-9999">
         </label>
+      </div>
+      <p id="msgAvisoTel" class="msg-aviso" role="alert" hidden></p>
+      <div id="msgSalvarTelCaixa" class="msg-salvar-tel" hidden>
+        <button type="button" class="btn btn-mini" data-acao="msg-salvar-tel">💾 Salvar este WhatsApp no cadastro do aluno</button>
       </div>
       <label>Texto (pode editar antes de enviar)
         <textarea id="msgTexto" rows="10"></textarea>
@@ -141,6 +145,6 @@
     </div>
   </dialog>
 
-  <script type="module" src="js/cobrancas.js?v=202612021717"></script>
+  <script type="module" src="js/cobrancas.js?v=202612041628"></script>
 </body>
 </html>

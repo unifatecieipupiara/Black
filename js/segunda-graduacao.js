@@ -4,10 +4,10 @@
 // chave do painel (lida no Firestore, só para os e-mails autorizados). Sem valores em reais.
 // Para atualizar com um regulamento novo, veja ferramentas/segunda_graduacao.py.
 
-import { FIREBASE_CONFIG } from './config.js?v=202612021717';
-import { criarArmazenamento } from './armazenamento.js?v=202612021717';
-import { abrirDados, ChaveIncorreta } from './cofre.js?v=202612021717';
-import { $, esc, normalizar, copiar, primeiroNome } from './util.js?v=202612021717';
+import { FIREBASE_CONFIG } from './config.js?v=202612041628';
+import { criarArmazenamento } from './armazenamento.js?v=202612041628';
+import { abrirDados, ChaveIncorreta } from './cofre.js?v=202612041628';
+import { $, esc, normalizar, copiar, primeiroNome } from './util.js?v=202612041628';
 
 const ARQUIVO = new URL('./segunda.enc.json', import.meta.url);
 const GRAUS = [

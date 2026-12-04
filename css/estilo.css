@@ -357,6 +357,8 @@ p { margin: 0; }
 }
 .msg-dica { background: #fff4d6; color: #7a4b00; border-radius: 8px; padding: 8px 12px; font-size: 0.85rem; line-height: 1.4; }
 .msg-aviso { background: #fee2e2; color: #991b1b; border-radius: 8px; padding: 8px 12px; font-size: 0.88rem; font-weight: 600; }
+.btn.desativado { opacity: 0.45; pointer-events: none; cursor: not-allowed; }
+.msg-salvar-tel { margin-top: -4px; }
 .aviso ul { margin: 4px 0 0; padding-left: 20px; }
 .chips-area { margin: -4px 0 14px; }
 .chip-area { font-size: 0.8rem; padding: 4px 10px; }

@@ -1,7 +1,7 @@
-import { FIREBASE_CONFIG } from './config.js?v=202612021717';
-import { criarArmazenamento } from './armazenamento.js?v=202612021717';
-import { abrirDados, ChaveIncorreta, formatoDeChaveValido } from './cofre.js?v=202612021717';
-import Sortable from './vendor/sortable.esm.js?v=202612021717';
+import { FIREBASE_CONFIG } from './config.js?v=202612041628';
+import { criarArmazenamento } from './armazenamento.js?v=202612041628';
+import { abrirDados, ChaveIncorreta, formatoDeChaveValido } from './cofre.js?v=202612041628';
+import Sortable from './vendor/sortable.esm.js?v=202612041628';
 import {
   $,
   esc,
@@ -17,7 +17,7 @@ import {
   alvoWhats,
   dataHora,
   primeiroNome,
-} from './util.js?v=202612021717';
+} from './util.js?v=202612041628';
 
 // Dados da campanha: só existem depois do login (vêm criptografados — ver cofre.js).
 let POLO = {};

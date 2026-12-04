@@ -2,8 +2,8 @@
 // Os alunos ficam no Firestore (coleção "cobrancas"); as regras liberam
 // leitura e escrita apenas para o e-mail da gestora.
 
-import { FIREBASE_CONFIG } from './config.js?v=202612021717';
-import Sortable from './vendor/sortable.esm.js?v=202612021717';
+import { FIREBASE_CONFIG } from './config.js?v=202612041717';
+import Sortable from './vendor/sortable.esm.js?v=202612041717';
 import {
   $,
   esc,
@@ -16,7 +16,7 @@ import {
   NO_ANDROID,
   linkWhats,
   primeiroNome,
-} from './util.js?v=202612021717';
+} from './util.js?v=202612041717';
 
 const GESTORA = 'agaleriacampos@gmail.com';
 // Polos atendidos. Alunos cadastrados antes do campo "polo" contam como o primeiro (Ipupiara).
@@ -60,6 +60,8 @@ const ETAPAS_ENCERRADAS = ['finalizado', 'cancelado', 'deferido'];
 // Pedido de cancelamento: a partir da data de previsão, o card pede para conferir o deferimento.
 const ETAPA_PEDIDO = 'cancelado';
 const ETAPAS_COM_PREVISAO = ['cancelado', 'deferido'];
+// Previsão do deferimento: 40 dias depois da data da solicitação do cancelamento.
+const DIAS_DEFERIMENTO = 40;
 const CHAVE_ULTIMA_ETAPA = 'cob-ultima-etapa';
 const etapaPorId = Object.fromEntries(ETAPAS.map((e) => [e.id, e]));
 const indiceEtapa = (id) => ETAPAS.findIndex((e) => e.id === id);
@@ -315,12 +317,12 @@ function filtrados() {
 function linhaPrevisao(a) {
   if (a.etapa !== ETAPA_PEDIDO) return '';
   if (!ehDataISO(a.previsaoCancelamento)) {
-    return `<button type="button" class="cob-sem-data" data-acao="editar" data-id="${esc(a.id)}">📅 Informar previsão do cancelamento</button>`;
+    return `<button type="button" class="cob-sem-data" data-acao="editar" data-id="${esc(a.id)}">📅 Informar data da solicitação</button>`;
   }
   if (paraConferir(a)) {
     return `<p class="cob-alerta">⚠️ Conferir deferimento · previsão ${esc(dataBR(a.previsaoCancelamento))}</p>`;
   }
-  return `<p class="cob-previsao">📅 Previsão do cancelamento: ${esc(dataBR(a.previsaoCancelamento))}</p>`;
+  return `<p class="cob-previsao">📅 Previsão do deferimento: ${esc(dataBR(a.previsaoCancelamento))}</p>`;
 }
 
 function cardAluno(a) {
@@ -543,16 +545,44 @@ async function moverPara(id, etapa) {
   }
 }
 
-// Mínimo de mensalidades: 0 em Finalizado e no cancelamento; 1 nas demais etapas.
-const minimoMensalidades = (etapa) => (ETAPAS_ENCERRADAS.includes(etapa) ? 0 : 1);
+// Datas digitadas como dd/mm/aaaa (ou só os números: ddmmaaaa) ⇄ "AAAA-MM-DD".
+function dataDigitadaISO(texto) {
+  const m = String(texto || '').match(/^(\d{2})\/?(\d{2})\/?(\d{4})$/);
+  if (!m) return '';
+  const [, d, mes, a] = m.map(Number);
+  const data = new Date(a, mes - 1, d);
+  if (data.getFullYear() !== a || data.getMonth() !== mes - 1 || data.getDate() !== d) return '';
+  return `${a}-${String(mes).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+function somarDias(iso, dias) {
+  const [a, m, d] = iso.split('-').map(Number);
+  const data = new Date(a, m - 1, d + dias);
+  return `${data.getFullYear()}-${String(data.getMonth() + 1).padStart(2, '0')}-${String(data.getDate()).padStart(2, '0')}`;
+}
+// Vai pondo as barras enquanto digita: "04122026" → "04/12/2026".
+function mascaraData(texto) {
+  const n = String(texto || '').replace(/\D/g, '').slice(0, 8);
+  return [n.slice(0, 2), n.slice(2, 4), n.slice(4)].filter(Boolean).join('/');
+}
 
-// Ajusta o cadastro à etapa escolhida: data de previsão (cancelamento) e mínimo de mensalidades.
+// Mostra a previsão do deferimento calculada a partir da data da solicitação.
+function atualizarPrevisao() {
+  const f = $('#formAluno');
+  const solicitacao = dataDigitadaISO(f.solicitacao.value);
+  $('#dicaPrevisao').innerHTML = solicitacao
+    ? `📅 Previsão do deferimento: <strong>${esc(dataBR(somarDias(solicitacao, DIAS_DEFERIMENTO)))}</strong> (${DIAS_DEFERIMENTO} dias após a solicitação). A partir dessa data, o card mostra o alerta para conferir se foi deferido.`
+    : f.solicitacao.value
+      ? 'Digite a data completa: dd/mm/aaaa.'
+      : `Digite a data da solicitação (dd/mm/aaaa). A previsão do deferimento é calculada sozinha: ${DIAS_DEFERIMENTO} dias depois.`;
+}
+
+// Ajusta o cadastro à etapa escolhida: data da solicitação (cancelamento).
 function ajustarFormPorEtapa() {
   const f = $('#formAluno');
   const mostrar = ETAPAS_COM_PREVISAO.includes(f.etapa.value);
   $('#campoPrevisao').hidden = !mostrar;
-  f.previsao.required = f.etapa.value === ETAPA_PEDIDO;
-  f.qtd.min = String(minimoMensalidades(f.etapa.value));
+  f.solicitacao.required = f.etapa.value === ETAPA_PEDIDO;
+  atualizarPrevisao();
 }
 
 function abrirFormAluno(aluno, opcoes = {}) {
@@ -561,19 +591,20 @@ function abrirFormAluno(aluno, opcoes = {}) {
   $('#dlgAlunoTitulo').textContent = opcoes.etapa === ETAPA_PEDIDO ? 'Pedido de cancelamento' : aluno ? 'Editar aluno' : 'Novo aluno';
   f.nome.value = aluno?.nome || '';
   f.telefone.value = aluno?.telefone || '';
-  f.qtd.value = aluno?.qtd ?? 1;
+  f.qtd.value = aluno && Number(aluno.qtd) ? aluno.qtd : '';
   const tipoAtual = aluno ? tipoDe(aluno).id : estado.filtroTipo !== 'todos' ? estado.filtroTipo : TIPOS[0].id;
   f.tipo.innerHTML = TIPOS.map((t) => `<option value="${t.id}" ${t.id === tipoAtual ? 'selected' : ''}>${esc(t.nome)}</option>`).join('');
   const poloAtual = aluno ? poloDe(aluno).id : estado.filtroPolo !== 'todos' ? estado.filtroPolo : ultimoPolo();
   f.polo.innerHTML = POLOS.map((p) => `<option value="${p.id}" ${p.id === poloAtual ? 'selected' : ''}>${esc(p.curto.startsWith('Polo') ? p.curto : `Polo ${p.curto}`)}</option>`).join('');
   const etapaAtual = opcoes.etapa || aluno?.etapa || estado.etapaAtual;
   f.etapa.innerHTML = ETAPAS.map((e) => `<option value="${e.id}" ${e.id === etapaAtual ? 'selected' : ''}>${esc(e.nome)}</option>`).join('');
-  f.previsao.value = ehDataISO(aluno?.previsaoCancelamento) ? aluno.previsaoCancelamento : '';
+  // Só a previsão fica gravada; a solicitação é ela menos os 40 dias.
+  f.solicitacao.value = ehDataISO(aluno?.previsaoCancelamento) ? dataBR(somarDias(aluno.previsaoCancelamento, -DIAS_DEFERIMENTO)) : '';
   ajustarFormPorEtapa();
   f.obs.value = aluno?.obs || '';
   $('#btnExcluir').hidden = !aluno;
   $('#dlgAluno').showModal();
-  if (opcoes.etapa === ETAPA_PEDIDO) f.previsao.focus();
+  if (opcoes.etapa === ETAPA_PEDIDO) f.solicitacao.focus();
   else f.nome.focus();
 }
 
@@ -582,22 +613,24 @@ async function salvarAluno(e) {
   const f = $('#formAluno');
   const nome = f.nome.value.trim();
   const telefone = formatarTelefone(f.telefone.value);
-  const qtd = Math.round(Number(f.qtd.value));
+  // Mensalidades em atraso é opcional: vazio conta como 0.
+  const qtd = f.qtd.value.trim() === '' ? 0 : Math.round(Number(f.qtd.value));
   const etapa = etapaPorId[f.etapa.value] ? f.etapa.value : ETAPAS[0].id;
-  const previsao = ehDataISO(f.previsao.value) ? f.previsao.value : '';
+  const solicitacao = dataDigitadaISO(f.solicitacao.value);
+  const previsao = solicitacao ? somarDias(solicitacao, DIAS_DEFERIMENTO) : '';
   if (!nome) return f.nome.focus();
   // WhatsApp é opcional (alunos importados podem vir sem), mas, se informado, precisa do DDD.
   if (telefone && digitos(telefone).length < 10) {
     toast('Informe o WhatsApp com DDD', 'erro');
     return f.telefone.focus();
   }
-  if (!Number.isInteger(qtd) || qtd < minimoMensalidades(etapa) || qtd > 120) {
-    toast(qtd === 0 ? 'Mensalidades 0 só em Finalizado e no cancelamento' : 'Quantidade de mensalidades inválida', 'erro');
+  if (!Number.isInteger(qtd) || qtd < 0 || qtd > 120) {
+    toast('Quantidade de mensalidades inválida', 'erro');
     return f.qtd.focus();
   }
   if (etapa === ETAPA_PEDIDO && !previsao) {
-    toast('Informe a data de previsão do cancelamento', 'erro');
-    return f.previsao.focus();
+    toast('Informe a data da solicitação do cancelamento (dd/mm/aaaa)', 'erro');
+    return f.solicitacao.focus();
   }
   const id = estado.editandoId;
   const atual = estado.alunos.find((a) => a.id === id);
@@ -1073,6 +1106,10 @@ document.addEventListener('click', async (e) => {
 
 $('#formAluno').addEventListener('submit', salvarAluno);
 $('#formAluno').etapa.addEventListener('change', ajustarFormPorEtapa);
+$('#formAluno').solicitacao.addEventListener('input', (e) => {
+  e.target.value = mascaraData(e.target.value);
+  atualizarPrevisao();
+});
 // Fechou o cadastro sem salvar (ex.: arrastou para o cancelamento e desistiu): o card volta ao lugar.
 $('#dlgAluno').addEventListener('close', () => renderQuadro());
 // "➜ Mover" no card.

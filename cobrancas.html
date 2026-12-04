@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Cobranças · UniFatecie</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%230d0d10'/><text x='32' y='42' font-size='26' font-family='Arial' font-weight='700' text-anchor='middle' fill='%23ffc21a'>R$</text></svg>">
-  <link rel="stylesheet" href="css/estilo.css?v=202612021717">
+  <link rel="stylesheet" href="css/estilo.css?v=202612041717">
 </head>
 <body>
   <header class="topo">
@@ -66,8 +66,8 @@
         <label>WhatsApp
           <input name="telefone" type="tel" inputmode="tel" placeholder="(77) 99999-9999" maxlength="40" autocomplete="off">
         </label>
-        <label>Mensalidades em atraso *
-          <input name="qtd" type="number" inputmode="numeric" required min="1" max="120" step="1" value="1">
+        <label>Mensalidades em atraso
+          <input name="qtd" type="number" inputmode="numeric" min="0" max="120" step="1" placeholder="Opcional">
         </label>
       </div>
       <label>Tipo de curso *
@@ -81,9 +81,9 @@
           <select name="etapa"></select>
         </label>
       </div>
-      <label id="campoPrevisao" hidden>Previsão do cancelamento
-        <input name="previsao" type="date">
-        <span class="cob-ajuda" id="dicaPrevisao">A partir dessa data, o card mostra o alerta para conferir se o pedido foi deferido.</span>
+      <label id="campoPrevisao" hidden>Data da solicitação do cancelamento
+        <input name="solicitacao" type="text" inputmode="numeric" placeholder="dd/mm/aaaa" maxlength="10" autocomplete="off">
+        <span class="cob-ajuda" id="dicaPrevisao"></span>
       </label>
       <label>Observação
         <textarea name="obs" rows="3" maxlength="2000" placeholder="Opcional. Ex.: proposta 3x de R$ …, paga dia 10"></textarea>
@@ -141,6 +141,6 @@
     </div>
   </dialog>
 
-  <script type="module" src="js/cobrancas.js?v=202612021717"></script>
+  <script type="module" src="js/cobrancas.js?v=202612041717"></script>
 </body>
 </html>

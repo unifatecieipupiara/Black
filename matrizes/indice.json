@@ -1,4 +1,21 @@
 {
  "atualizado": "2026-12-07",
- "matrizes": []
+ "matrizes": [
+  {
+   "arquivo": "letras-portugues-libras-licenciatura.pdf",
+   "kb": 67
+  },
+  {
+   "arquivo": "matematica-licenciatura.pdf",
+   "kb": 66
+  },
+  {
+   "arquivo": "pedagogia-licenciatura.pdf",
+   "kb": 66
+  },
+  {
+   "arquivo": "sociologia-licenciatura.pdf",
+   "kb": 66
+  }
+ ]
 }

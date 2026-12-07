@@ -102,6 +102,18 @@ No GitHub: repositório → **Settings** → **Pages** → em *Build and deploym
 *Deploy from a branch*, branch **`main`**, pasta **`/ (root)`** → *Save*.
 Em 1–2 minutos o site fica disponível em <https://unifatecieipupiara.github.io/Black/>.
 
+## Matriz curricular (Graduação)
+
+Os PDFs ficam em `matrizes/`, com o nome `<curso>-<grau>.pdf` sem acentos (ex.: `pedagogia-licenciatura.pdf`,
+`administracao-bacharelado.pdf`, `gestao-comercial-tecnologo.pdf`). O card do curso de Graduação mostra
+"📄 Matriz" só quando o PDF existe, com: enviar o PDF pelo compartilhamento do celular (vai como arquivo
+no WhatsApp), copiar o link com a mensagem, abrir ou baixar. Os PDFs ficam públicos (quem tem o link abre).
+Depois de colocar ou trocar PDFs, atualize a lista:
+
+```bash
+node ferramentas/matrizes.mjs
+```
+
 ## Cursos de 2ª Graduação (pré-requisitos)
 
 A página [`segunda-graduacao.html`](segunda-graduacao.html) (botão "🔎 Cursos por graduação" na aba

@@ -715,3 +715,10 @@ body.cob-arrastando .cob-menu-item:not(.ativo) .cob-menu-btn { outline: 2px dash
   .seg-botoes, .seg-botoes .btn { width: 100%; }
   .seg-cursos { grid-template-columns: 1fr; }
 }
+
+/* ---------- matriz curricular (janela do card de curso) ---------- */
+.matriz-curso { font-size: 1rem; }
+.matriz-acoes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.matriz-acoes .btn { justify-content: center; text-align: center; }
+.matriz-acoes .btn-primario { grid-column: 1 / -1; }
+@media (max-width: 560px) { .matriz-acoes { grid-template-columns: 1fr; } }

@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Black Friday · UniFatecie</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%230d0d10'/><text x='32' y='42' font-size='26' font-family='Arial' font-weight='700' text-anchor='middle' fill='%23ffc21a'>BF</text></svg>">
-  <link rel="stylesheet" href="css/estilo.css?v=202612041717">
+  <link rel="stylesheet" href="css/estilo.css?v=202612071807">
 </head>
 <body>
   <header class="topo">
@@ -125,6 +125,24 @@
     </form>
   </dialog>
 
+  <!-- Matriz curricular (PDF em matrizes/) -->
+  <dialog id="dlgMatriz" aria-labelledby="dlgMatrizTitulo">
+    <div class="form">
+      <h3 id="dlgMatrizTitulo">📄 Matriz curricular</h3>
+      <p id="dlgMatrizCurso" class="matriz-curso"></p>
+      <div class="matriz-acoes">
+        <button type="button" class="btn btn-primario" data-acao="matriz-enviar" id="btnMatrizEnviar" hidden>📤 Enviar PDF</button>
+        <button type="button" class="btn" data-acao="matriz-copiar-link">🔗 Copiar link com mensagem</button>
+        <a id="matrizAbrir" class="btn" target="_blank" rel="noopener">👁 Abrir PDF</a>
+        <a id="matrizBaixar" class="btn" download>⬇ Baixar PDF</a>
+      </div>
+      <p id="dlgMatrizDica" class="msg-dica"></p>
+      <div class="form-botoes">
+        <button type="button" class="btn" data-acao="fechar-dialogo">Fechar</button>
+      </div>
+    </div>
+  </dialog>
+
   <!-- Mensagem pronta -->
   <dialog id="dlgMensagem" aria-labelledby="dlgMsgTitulo">
     <div class="form">
@@ -154,6 +172,6 @@
     </div>
   </dialog>
 
-  <script type="module" src="js/app.js?v=202612041717"></script>
+  <script type="module" src="js/app.js?v=202612071807"></script>
 </body>
 </html>

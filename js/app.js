@@ -1,7 +1,7 @@
-import { FIREBASE_CONFIG } from './config.js?v=202612041717';
-import { criarArmazenamento } from './armazenamento.js?v=202612041717';
-import { abrirDados, ChaveIncorreta, formatoDeChaveValido } from './cofre.js?v=202612041717';
-import Sortable from './vendor/sortable.esm.js?v=202612041717';
+import { FIREBASE_CONFIG } from './config.js?v=202612071807';
+import { criarArmazenamento } from './armazenamento.js?v=202612071807';
+import { abrirDados, ChaveIncorreta, formatoDeChaveValido } from './cofre.js?v=202612071807';
+import Sortable from './vendor/sortable.esm.js?v=202612071807';
 import {
   $,
   esc,
@@ -17,7 +17,7 @@ import {
   alvoWhats,
   dataHora,
   primeiroNome,
-} from './util.js?v=202612041717';
+} from './util.js?v=202612071807';
 
 // Dados da campanha: só existem depois do login (vêm criptografados — ver cofre.js).
 let POLO = {};
@@ -31,6 +31,9 @@ let tipoPorId = {};
 let cursos = [];
 let cursoPorId = {};
 let LINKS_UTEIS = [];
+// Matrizes curriculares (PDFs em matrizes/, lista em matrizes/indice.json): só cursos de Graduação.
+let matrizesDisponiveis = new Set();
+let matrizAberta = null; // { curso, url, nomeArquivo }
 let VALOR_MATRICULA = null; // { graduacao: 50, pos: 30 }: valor pago ao colaborador por matrícula
 
 // ---------------------------------------------------------------- base
@@ -398,6 +401,69 @@ function etiquetasCurso(c) {
   ].filter(Boolean);
 }
 
+// ---------- matriz curricular
+
+// Arquivo da matriz do curso: "<curso>-<grau>.pdf" (ex.: pedagogia-licenciatura.pdf), se existir.
+function arquivoMatriz(c) {
+  if (c.tipo !== 'graduacao') return null;
+  const arquivo = `${slug(c.nome)}-${slug(c.grau || '')}.pdf`;
+  return matrizesDisponiveis.has(arquivo) ? arquivo : null;
+}
+
+async function carregarMatrizes() {
+  try {
+    const resposta = await fetch(new URL('matrizes/indice.json', location.href), { cache: 'no-store' });
+    if (!resposta.ok) return;
+    const { matrizes = [] } = await resposta.json();
+    matrizesDisponiveis = new Set(matrizes.map((m) => m.arquivo));
+    if (matrizesDisponiveis.size) renderCursos();
+  } catch (err) {
+    console.warn('Matrizes:', err.message || err);
+  }
+}
+
+const nomeCursoMatriz = (c) => `${c.nome}${c.grau ? ` (${c.grau})` : ''}`;
+const podeEnviarArquivo = () => typeof navigator.canShare === 'function' && typeof File === 'function';
+
+function abrirMatriz(id) {
+  const c = cursoPorId[id];
+  const arquivo = c && arquivoMatriz(c);
+  if (!arquivo) return;
+  const url = new URL(`matrizes/${arquivo}`, location.href).href;
+  matrizAberta = { curso: c, url, nomeArquivo: `Matriz curricular - ${nomeCursoMatriz(c)}.pdf` };
+  $('#dlgMatrizCurso').innerHTML = `<strong>${esc(c.grau ? `${c.grau} em ${c.nome}` : c.nome)}</strong>`;
+  $('#matrizAbrir').href = url;
+  $('#matrizBaixar').href = url;
+  $('#matrizBaixar').setAttribute('download', matrizAberta.nomeArquivo);
+  $('#btnMatrizEnviar').hidden = !podeEnviarArquivo();
+  $('#dlgMatrizDica').textContent = podeEnviarArquivo()
+    ? 'Em "Enviar PDF", escolha o WhatsApp (Business) e a conversa do lead: o PDF vai como arquivo. Ou copie o link com a mensagem e cole na conversa.'
+    : 'No computador: baixe o PDF e arraste para a conversa do WhatsApp, ou copie o link com a mensagem e cole na conversa.';
+  $('#dlgMatriz').showModal();
+}
+
+const textoMatriz = (m) => `📄 Confira a matriz curricular do curso de *${nomeCursoMatriz(m.curso)}* no link abaixo:\n${m.url}`;
+
+// Envia o próprio PDF pelo compartilhamento do celular (WhatsApp recebe como documento).
+async function enviarMatriz() {
+  const m = matrizAberta;
+  if (!m) return;
+  try {
+    const blob = await (await fetch(m.url)).blob();
+    const arquivo = new File([blob], m.nomeArquivo, { type: 'application/pdf' });
+    const dados = { files: [arquivo], title: m.nomeArquivo, text: `📄 Matriz curricular do curso de *${nomeCursoMatriz(m.curso)}*` };
+    if (!navigator.canShare(dados)) {
+      await copiar(textoMatriz(m), 'Este aparelho não envia arquivos por aqui: o link com a mensagem foi copiado.');
+      return;
+    }
+    await navigator.share(dados);
+  } catch (err) {
+    if (err?.name === 'AbortError') return; // fechou o compartilhamento
+    console.error(err);
+    await copiar(textoMatriz(m), 'Não foi possível enviar o PDF: o link com a mensagem foi copiado.');
+  }
+}
+
 function cardCurso(c) {
   const tipo = tipoPorId[c.tipo];
   const parcelado = typeof c.valorParcela === 'number';
@@ -427,6 +493,7 @@ function cardCurso(c) {
       <div class="card-acoes">
         <button type="button" class="btn btn-primario" data-acao="copiar-msg" data-curso="${esc(c.id)}">📋 Copiar mensagem</button>
         <button type="button" class="btn" data-acao="abrir-msg" data-curso="${esc(c.id)}">💬 Personalizar</button>
+        ${arquivoMatriz(c) ? `<button type="button" class="btn" data-acao="matriz" data-curso="${esc(c.id)}">📄 Matriz</button>` : ''}
       </div>
     </article>`;
 }
@@ -1136,6 +1203,12 @@ async function executarAcao(acao, el) {
       return renderCursos();
     case 'copiar-msg':
       return copiar(montarMensagem({ cursoId: el.dataset.curso }), 'Mensagem copiada!');
+    case 'matriz':
+      return abrirMatriz(el.dataset.curso);
+    case 'matriz-enviar':
+      return enviarMatriz();
+    case 'matriz-copiar-link':
+      return matrizAberta && copiar(textoMatriz(matrizAberta), 'Link da matriz copiado! Cole na conversa.');
     case 'campanha-enviar':
       return compartilharCampanha();
     case 'campanha-copiar-texto':
@@ -1336,6 +1409,7 @@ function abrirApp() {
   $('#telaAcesso').hidden = true;
   $('#app').hidden = false;
   renderUsuario(); // agora com os links úteis dos dados da campanha
+  carregarMatrizes();
   renderTopo();
   renderAvisos();
   renderMatriculas();

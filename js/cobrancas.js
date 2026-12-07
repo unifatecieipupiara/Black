@@ -2,8 +2,8 @@
 // Os alunos ficam no Firestore (coleção "cobrancas"); as regras liberam
 // leitura e escrita apenas para o e-mail da gestora.
 
-import { FIREBASE_CONFIG } from './config.js?v=202612041717';
-import Sortable from './vendor/sortable.esm.js?v=202612041717';
+import { FIREBASE_CONFIG } from './config.js?v=202612071807';
+import Sortable from './vendor/sortable.esm.js?v=202612071807';
 import {
   $,
   esc,
@@ -16,7 +16,7 @@ import {
   NO_ANDROID,
   linkWhats,
   primeiroNome,
-} from './util.js?v=202612041717';
+} from './util.js?v=202612071807';
 
 const GESTORA = 'agaleriacampos@gmail.com';
 // Polos atendidos. Alunos cadastrados antes do campo "polo" contam como o primeiro (Ipupiara).

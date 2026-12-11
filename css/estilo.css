@@ -653,6 +653,25 @@ body.cob-arrastando .cob-menu-item:not(.ativo) .cob-menu-btn { outline: 2px dash
 .placar-valor { font-size: 0.85rem; font-weight: 800; color: #0f5132; background: #dcfce7; border-radius: 8px; padding: 2px 8px; white-space: nowrap; }
 .placar-total .placar-valor { color: var(--preto); background: var(--amarelo); }
 .placar-aviso { color: #92400e; margin: 0; }
+
+/* Quadro "Matrículas e metas" (abaixo dos links de matrícula) */
+.quadro-matriculas .placar { margin-bottom: 18px; }
+.placar-grade { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 14px; }
+@media (max-width: 760px) { .placar-grade { grid-template-columns: 1fr; } }
+.placar-bloco { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.placar-subtitulo { margin: 0; font-size: 0.9rem; display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #3b414a; }
+.metas-lista { display: flex; flex-direction: column; gap: 8px; }
+.meta-polo { background: #f7f8fa; border-radius: 10px; padding: 8px 12px; border-left: 4px solid #1e3a8a; display: flex; flex-direction: column; gap: 5px; }
+.meta-polo.polo-barra-do-mendes { border-left-color: #9d174d; }
+.meta-linha { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.meta-nome { font-weight: 700; font-size: 0.9rem; display: flex; flex-direction: column; }
+.meta-num { font-weight: 800; font-size: 1.15rem; color: #166534; white-space: nowrap; }
+.meta-num small { font-size: 0.8rem; color: var(--suave); font-weight: 700; }
+.meta-barra { height: 10px; background: #e5e7eb; border-radius: 999px; overflow: hidden; }
+.meta-barra span { display: block; height: 100%; background: linear-gradient(90deg, #f59e0b, #16a34a); border-radius: 999px; }
+.meta-barra.meta-batida span { background: #16a34a; }
+.meta-info { margin: 0; font-size: 0.78rem; color: var(--suave); }
+.meta-origem { margin: 0; color: var(--suave); }
 .lead-tipos { font-size: 0.78rem; font-weight: 600; color: #166534; }
 .tipos-matricula { border: 1px solid var(--borda); border-radius: 10px; padding: 8px 10px 10px; margin: 0; display: flex; flex-direction: column; gap: 6px; }
 .tipos-matricula legend { font-size: 0.85rem; font-weight: 600; color: #3b414a; padding: 0 4px; }

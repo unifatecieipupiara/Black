@@ -82,3 +82,9 @@ export function tempoRelativo(ms) {
 
 export const dataHora = (ms) => (ms ? new Date(ms).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '');
 export const primeiroNome = (s) => String(s ?? '').trim().split(/\s+/)[0] || '';
+
+// Polos atendidos (mesmos ids no Firestore: leads, cobranças e depoimentos).
+export const POLOS = [
+  { id: 'ipupiara', curto: 'Ipupiara', nome: 'UniFatecie – Polo Ipupiara' },
+  { id: 'barra-do-mendes', curto: 'Barra do Mendes', nome: 'UniFatecie – Polo Barra do Mendes' },
+];

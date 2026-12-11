@@ -157,6 +157,19 @@ async function criarFirebase(config) {
       );
     },
 
+    // Metas de matrícula por polo (config/metas → "porMes": { 'AAAA-MM': { polo: quantidade } }).
+    ouvirMetas(aoReceber) {
+      return F.onSnapshot(
+        F.doc(db, 'config', 'metas'),
+        (snap) => aoReceber((snap.exists() && snap.data().porMes) || {}),
+        (err) => console.warn('Metas:', err.code || err.message),
+      );
+    },
+
+    salvarMetas(mes, valores) {
+      return F.setDoc(F.doc(db, 'config', 'metas'), { porMes: { [mes]: valores }, atualizadoEm: F.serverTimestamp(), atualizadoPor: quem() }, { merge: true });
+    },
+
     // Chave que abre os dados da campanha (config/acesso → campo "chave").
     async lerChave() {
       const snap = await F.getDoc(F.doc(db, 'config', 'acesso'));
@@ -182,6 +195,7 @@ function criarDemo() {
   const usuario = { uid: 'demo', nome: ler(CHAVE_NOME, 'Demonstração'), email: '', apelidos: ['Demonstração'] };
   const ouvintes = new Set();
   const ouvintesPerfis = new Set();
+  const ouvintesMetas = new Set();
 
   const lerLeads = () => ler(CHAVE, []);
   const avisar = () => {
@@ -246,6 +260,16 @@ function criarDemo() {
     ouvirDepoimentosPendentes(aoReceber) {
       setTimeout(() => aoReceber(0));
       return () => {};
+    },
+    ouvirMetas(aoReceber) {
+      const ouvir = () => aoReceber(ler('bf-metas-demo', {}));
+      ouvintesMetas.add(ouvir);
+      setTimeout(ouvir);
+      return () => ouvintesMetas.delete(ouvir);
+    },
+    async salvarMetas(mes, valores) {
+      localStorage.setItem('bf-metas-demo', JSON.stringify({ ...ler('bf-metas-demo', {}), [mes]: valores }));
+      ouvintesMetas.forEach((fn) => fn());
     },
     async lerChave() {
       return localStorage.getItem('bf-chave-demo');

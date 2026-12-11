@@ -2,28 +2,24 @@
 // Os alunos ficam no Firestore (coleção "cobrancas"); as regras liberam
 // leitura e escrita apenas para o e-mail da gestora.
 
-import { FIREBASE_CONFIG } from './config.js?v=202612071807';
-import Sortable from './vendor/sortable.esm.js?v=202612071807';
+import { FIREBASE_CONFIG } from './config.js?v=202612111657';
+import Sortable from './vendor/sortable.esm.js?v=202612111657';
 import {
   $,
   esc,
   normalizar,
   toast,
-  copiar,
   digitos,
   formatarTelefone,
   numeroWhats,
   NO_ANDROID,
   linkWhats,
   primeiroNome,
-} from './util.js?v=202612071807';
+  POLOS,
+} from './util.js?v=202612111657';
 
 const GESTORA = 'agaleriacampos@gmail.com';
-// Polos atendidos. Alunos cadastrados antes do campo "polo" contam como o primeiro (Ipupiara).
-const POLOS = [
-  { id: 'ipupiara', curto: 'Ipupiara', nome: 'UniFatecie – Polo Ipupiara' },
-  { id: 'barra-do-mendes', curto: 'Barra do Mendes', nome: 'UniFatecie – Polo Barra do Mendes' },
-];
+// Polos (POLOS, em util.js). Alunos cadastrados antes do campo "polo" contam como o primeiro (Ipupiara).
 const poloPorId = Object.fromEntries(POLOS.map((p) => [p.id, p]));
 const poloDe = (aluno) => poloPorId[aluno?.polo] || POLOS[0];
 const CHAVE_ULTIMO_POLO = 'cob-ultimo-polo';
@@ -247,7 +243,6 @@ const estado = {
   filtroTipo: 'todos',
   etapaAtual: etapaInicial(),
   editandoId: null,
-  msgAlunoId: null,
   carregando: true,
 };
 let F = null; // módulo do Firestore
@@ -328,12 +323,14 @@ function linhaPrevisao(a) {
 function cardAluno(a) {
   // Para o card ficar menor, o WhatsApp, a data de atualização e a linha "Planilha: …"
   // (vencimentos e total) não aparecem aqui: ficam salvos e visíveis ao editar o cadastro.
-  // O WhatsApp também é usado na tela de mensagem.
+  // O WhatsApp é usado pelo botão "Mensagem", que abre a conversa direto.
   const obsVisivel = String(a.obs || '')
     .split('\n')
     .filter((l) => l.trim() && !l.startsWith('Planilha:'))
     .join('\n');
   const qtd = Number(a.qtd) || 0;
+  // Mensagens extras (ex.: Evasão, só Graduação), com botão próprio enquanto o aluno não foi encerrado.
+  const extras = ETAPAS_ENCERRADAS.includes(a.etapa) ? [] : extrasDe(a);
   const destinos = ETAPAS.filter((e) => e.id !== a.etapa)
     .map((e) => `<option value="${e.id}">${e.icone} ${esc(e.nome)}</option>`)
     .join('');
@@ -350,7 +347,8 @@ function cardAluno(a) {
       ${linhaPrevisao(a)}
       ${obsVisivel ? `<p class="cob-obs">${esc(obsVisivel)}</p>` : ''}
       <div class="cob-acoes">
-        <button type="button" class="btn btn-mini btn-primario" data-acao="msg" data-id="${esc(a.id)}">💬 Mensagem</button>
+        <button type="button" class="btn btn-mini btn-primario" data-acao="msg" data-id="${esc(a.id)}" title="Abrir o WhatsApp com a mensagem desta etapa">💬 Mensagem</button>
+        ${extras.map((m) => `<button type="button" class="btn btn-mini" data-acao="msg-extra" data-msg="${esc(m.id)}" data-id="${esc(a.id)}" title="Abrir o WhatsApp com a mensagem de ${esc(m.nome)}">${m.icone ? `${esc(m.icone)} ` : ''}${esc(m.nome)}</button>`).join('')}
         <button type="button" class="btn btn-mini" data-acao="editar" data-id="${esc(a.id)}" aria-label="Editar ${esc(a.nome)}">✏️</button>
         <select class="btn btn-mini cob-mover" data-mover="${esc(a.id)}" aria-label="Mover ${esc(a.nome)} para outra etapa">
           <option value="">➜ Mover</option>
@@ -1024,33 +1022,19 @@ async function juntarRepetidos() {
 
 // ---------------------------------------------------------------- mensagem
 
-function abrirMensagem(aluno) {
-  estado.msgAlunoId = aluno.id;
-  $('#dlgMsgTitulo').textContent = `Mensagem para ${primeiroNome(aluno.nome)} · ${tipoDe(aluno).curto}`;
-  const opcao = (id, nome) => `<option value="${id}" ${id === aluno.etapa ? 'selected' : ''}>${esc(nome)}</option>`;
-  const extras = extrasDe(aluno);
-  $('#msgEtapa').innerHTML = extras.length
-    ? `<optgroup label="Etapas do funil">${ETAPAS.map((e) => opcao(e.id, e.nome)).join('')}</optgroup>
-       <optgroup label="Outras situações">${extras.map((m) => opcao(m.id, m.nome)).join('')}</optgroup>`
-    : ETAPAS.map((e) => opcao(e.id, e.nome)).join('');
-  $('#msgTelefone').value = aluno.telefone || '';
-  atualizarMensagem();
-  $('#dlgMsg').showModal();
-}
-
-function atualizarMensagem() {
-  const aluno = estado.alunos.find((a) => a.id === estado.msgAlunoId);
-  $('#msgTexto').value = montarMensagem(aluno, $('#msgEtapa').value);
-  atualizarLinkWhats();
-}
-
-function atualizarLinkWhats() {
-  const botao = $('#msgWhats');
-  botao.href = linkWhats($('#msgTelefone').value, $('#msgTexto').value);
-  if (NO_ANDROID) {
-    botao.removeAttribute('target');
-    botao.textContent = '💬 Abrir no WhatsApp Business';
+// "Mensagem" abre a conversa do aluno no WhatsApp já com o texto da etapa (sem tela de escolha).
+// Sem WhatsApp cadastrado, abre o cadastro para incluir o número.
+function abrirWhats(aluno, mensagem) {
+  if (digitos(aluno.telefone).length < 10) {
+    toast(`${primeiroNome(aluno.nome)} não tem WhatsApp cadastrado: informe o número com DDD e salve.`, 'erro');
+    abrirFormAluno(aluno);
+    $('#formAluno').telefone.focus();
+    return;
   }
+  const link = linkWhats(aluno.telefone, montarMensagem(aluno, mensagem));
+  // No Android, o link abre o WhatsApp Business no próprio aparelho (intent).
+  if (NO_ANDROID) location.href = link;
+  else window.open(link, '_blank', 'noopener');
 }
 
 // ---------------------------------------------------------------- eventos
@@ -1094,11 +1078,11 @@ document.addEventListener('click', async (e) => {
     case 'excluir':
       return excluirAluno();
     case 'msg':
-      return aluno && abrirMensagem(aluno);
+      return aluno && abrirWhats(aluno, aluno.etapa);
+    case 'msg-extra':
+      return aluno && abrirWhats(aluno, el.dataset.msg);
     case 'ver-etapa':
       return verEtapa(el.dataset.etapa);
-    case 'msg-copiar':
-      return copiar($('#msgTexto').value, 'Mensagem copiada!');
     case 'fechar-dialogo':
       return el.closest('dialog').close();
   }
@@ -1128,9 +1112,6 @@ $('#cobBusca').addEventListener('input', (e) => {
   estado.busca = e.target.value;
   renderQuadro();
 });
-$('#msgEtapa').addEventListener('change', atualizarMensagem);
-$('#msgTelefone').addEventListener('input', atualizarLinkWhats);
-$('#msgTexto').addEventListener('input', atualizarLinkWhats);
 for (const dlg of document.querySelectorAll('dialog')) {
   dlg.addEventListener('click', (e) => {
     if (e.target === dlg) dlg.close();

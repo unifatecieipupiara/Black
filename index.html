@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Black Friday · UniFatecie</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%230d0d10'/><text x='32' y='42' font-size='26' font-family='Arial' font-weight='700' text-anchor='middle' fill='%23ffc21a'>BF</text></svg>">
-  <link rel="stylesheet" href="css/estilo.css?v=202612071807">
+  <link rel="stylesheet" href="css/estilo.css?v=202612111657">
 </head>
 <body>
   <header class="topo">
@@ -39,6 +39,11 @@
       <div id="cardsMatricula" class="painel-matricula"></div>
     </section>
 
+    <section id="quadroMatriculas" class="quadro-matriculas" aria-labelledby="h-quadro-matriculas" hidden>
+      <h2 id="h-quadro-matriculas" class="titulo-secao">Matrículas e metas</h2>
+      <div id="placar" class="placar"></div>
+    </section>
+
     <nav class="abas" role="tablist" aria-label="Seções">
       <button type="button" role="tab" id="tab-cursos" data-aba="cursos" aria-controls="abaCursos">📚 Cursos</button>
       <button type="button" role="tab" id="tab-leads" data-aba="leads" aria-controls="abaLeads">👥 Leads <span id="contLeads" class="contador" hidden></span></button>
@@ -57,7 +62,6 @@
     <section id="abaLeads" class="aba" role="tabpanel" aria-labelledby="tab-leads" hidden>
       <div id="leadsEstado" class="estado" hidden></div>
       <div id="leadsConteudo" hidden>
-        <div id="placar" class="placar"></div>
         <div class="barra">
           <input type="search" id="buscaLead" class="campo-busca" placeholder="Buscar por nome, telefone ou observação…" aria-label="Buscar lead">
           <div class="barra-acoes">
@@ -95,7 +99,7 @@
   <dialog id="dlgLead" aria-labelledby="dlgLeadTitulo">
     <form id="formLead" method="dialog" class="form">
       <h3 id="dlgLeadTitulo">Novo lead</h3>
-      <p id="leadDicaMatricula" class="msg-dica" hidden>🎉 Registrando matrícula: informe o nome do aluno, quantas matrículas foram feitas e o tipo de cada uma.</p>
+      <p id="leadDicaMatricula" class="msg-dica" hidden>🎉 Registrando matrícula: informe o nome do aluno, o polo, quantas matrículas foram feitas e o tipo de cada uma.</p>
       <div class="form-linha">
         <label>WhatsApp *
           <input name="telefone" type="tel" inputmode="tel" required placeholder="(77) 99999-9999" maxlength="40" autocomplete="off">
@@ -110,6 +114,10 @@
       <label id="campoMatriculas" hidden>Quantidade de matrículas
         <input name="matriculas" type="number" inputmode="numeric" min="1" max="20" step="1" value="1">
       </label>
+      <fieldset id="campoPoloMatricula" class="tipos-matricula" hidden>
+        <legend>Polo da matrícula *</legend>
+        <div id="listaPoloMatricula" class="tipo-matr-linha" role="radiogroup" aria-label="Polo da matrícula"></div>
+      </fieldset>
       <fieldset id="campoTiposMatricula" class="tipos-matricula" hidden>
         <legend>Tipo de cada matrícula *</legend>
         <div id="listaTiposMatricula"></div>
@@ -121,6 +129,19 @@
         <button type="button" class="btn btn-perigo" data-acao="excluir-lead" id="btnExcluirLead" hidden>🗑️ Excluir</button>
         <button type="button" class="btn" data-acao="fechar-dialogo">Cancelar</button>
         <button type="submit" class="btn btn-primario">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Metas de matrícula por polo (só a gestora) -->
+  <dialog id="dlgMetas" aria-labelledby="dlgMetasTitulo">
+    <form id="formMetas" method="dialog" class="form">
+      <h3 id="dlgMetasTitulo">Metas do mês</h3>
+      <p class="msg-dica">Quantidade de matrículas que cada polo precisa fazer no mês. A meta continua valendo nos meses seguintes até você mudar.</p>
+      <div id="listaMetas" class="form-linha"></div>
+      <div class="form-botoes">
+        <button type="button" class="btn" data-acao="fechar-dialogo">Cancelar</button>
+        <button type="submit" class="btn btn-primario">Salvar metas</button>
       </div>
     </form>
   </dialog>
@@ -172,6 +193,6 @@
     </div>
   </dialog>
 
-  <script type="module" src="js/app.js?v=202612071807"></script>
+  <script type="module" src="js/app.js?v=202612111657"></script>
 </body>
 </html>

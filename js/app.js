@@ -1,7 +1,7 @@
-import { FIREBASE_CONFIG } from './config.js?v=202612071807';
-import { criarArmazenamento } from './armazenamento.js?v=202612071807';
-import { abrirDados, ChaveIncorreta, formatoDeChaveValido } from './cofre.js?v=202612071807';
-import Sortable from './vendor/sortable.esm.js?v=202612071807';
+import { FIREBASE_CONFIG } from './config.js?v=202612111657';
+import { criarArmazenamento } from './armazenamento.js?v=202612111657';
+import { abrirDados, ChaveIncorreta, formatoDeChaveValido } from './cofre.js?v=202612111657';
+import Sortable from './vendor/sortable.esm.js?v=202612111657';
 import {
   $,
   esc,
@@ -17,7 +17,8 @@ import {
   alvoWhats,
   dataHora,
   primeiroNome,
-} from './util.js?v=202612071807';
+  POLOS,
+} from './util.js?v=202612111657';
 
 // Dados da campanha: só existem depois do login (vêm criptografados — ver cofre.js).
 let POLO = {};
@@ -119,6 +120,7 @@ const estado = {
   perfis: {},
   perfisCarregados: false,
   mesPlacar: { ano: new Date().getFullYear(), mes: new Date().getMonth() },
+  metas: {}, // metas de matrícula por polo: { 'AAAA-MM': { ipupiara: 30, 'barra-do-mendes': 20 } }
   buscaLead: '',
   editandoId: null,
   registrandoMatricula: false,
@@ -643,6 +645,7 @@ function renderLeads() {
   const elEstado = $('#leadsEstado');
   const elConteudo = $('#leadsConteudo');
   const mostrarEstado = (html) => {
+    $('#quadroMatriculas').hidden = true;
     elEstado.innerHTML = html;
     elEstado.hidden = false;
     elConteudo.hidden = true;
@@ -670,6 +673,7 @@ function renderLeads() {
 
   elEstado.hidden = true;
   elConteudo.hidden = false;
+  $('#quadroMatriculas').hidden = false;
   renderPlacar();
   renderQuadroLeads();
 }
@@ -695,6 +699,25 @@ function tiposDoLead(l) {
   return { n, grad, pos, semTipo: n - grad - pos };
 }
 
+// Polo em que o aluno foi matriculado (campo "polo" do lead; obrigatório ao registrar a matrícula).
+const poloPorId = Object.fromEntries(POLOS.map((p) => [p.id, p]));
+const poloDoLead = (l) => poloPorId[l?.polo] || null;
+
+// Metas por polo: valem para o mês em que foram definidas e seguem nos meses seguintes até mudarem.
+const chaveMes = (ano, mes) => `${ano}-${String(mes + 1).padStart(2, '0')}`;
+const nomeMes = (chave) => {
+  const [a, m] = String(chave).split('-').map(Number);
+  return `${MESES[m - 1] || ''}/${a}`;
+};
+function metaDoMes(ano, mes) {
+  const alvo = chaveMes(ano, mes);
+  const de = Object.keys(estado.metas || {})
+    .filter((k) => /^\d{4}-\d{2}$/.test(k) && k <= alvo)
+    .sort()
+    .pop();
+  return { valores: de ? estado.metas[de] || {} : {}, de: de || null, herdada: Boolean(de) && de !== alvo };
+}
+
 const valorMatriculas = (c) => (VALOR_MATRICULA ? c.grad * (Number(VALOR_MATRICULA.graduacao) || 0) + c.pos * (Number(VALOR_MATRICULA.pos) || 0) : null);
 
 const resumoTipos = (c) =>
@@ -714,8 +737,12 @@ function matriculadoNoMes(l, ano, mes) {
 function matriculasDoMes(ano, mes) {
   const porUsuario = new Map();
   const total = { n: 0, grad: 0, pos: 0, semTipo: 0 };
+  const vazio = () => ({ n: 0, grad: 0, pos: 0, semTipo: 0 });
+  const porPolo = Object.fromEntries(POLOS.map((p) => [p.id, vazio()]));
+  const semPolo = vazio();
   for (const l of estado.leads) {
     if (statusDe(l) !== 'matriculado' || !matriculadoNoMes(l, ano, mes)) continue;
+    const doPolo = porPolo[poloDoLead(l)?.id] || semPolo;
     const nome = quemMatriculou(l);
     const chave = l.matriculadoPor || `nome:${nome}`;
     if (!porUsuario.has(chave)) porUsuario.set(chave, { nome, uid: l.matriculadoPor || null, n: 0, grad: 0, pos: 0, semTipo: 0 });
@@ -724,16 +751,19 @@ function matriculasDoMes(ano, mes) {
     for (const k of ['n', 'grad', 'pos', 'semTipo']) {
       item[k] += c[k];
       total[k] += c[k];
+      doPolo[k] += c[k];
     }
   }
-  return { ranking: [...porUsuario.values()].sort((a, b) => b.n - a.n || a.nome.localeCompare(b.nome, 'pt-BR')), total };
+  return { ranking: [...porUsuario.values()].sort((a, b) => b.n - a.n || a.nome.localeCompare(b.nome, 'pt-BR')), total, porPolo, semPolo };
 }
 
+// Quadro "Matrículas e metas" (abaixo dos links de matrícula): matrículas de cada
+// colaborador no mês e o andamento da meta de cada polo. ◀ ▶ trocam o mês (e a coluna Matriculado dos leads).
 function renderPlacar() {
   const { ano, mes } = estado.mesPlacar;
   const hoje = new Date();
   const ehMesAtual = ano === hoje.getFullYear() && mes === hoje.getMonth();
-  const { ranking, total } = matriculasDoMes(ano, mes);
+  const { ranking, total, porPolo, semPolo } = matriculasDoMes(ano, mes);
   // Valor a receber: a gestora vê o de todos; cada colaborador vê só o seu.
   // As matrículas da própria gestora não geram valor (é ela quem paga os colaboradores).
   const u = estado.usuario;
@@ -750,35 +780,103 @@ function renderPlacar() {
       ${veValor(item) ? valor(item) : ''}
       <span class="placar-n">${item.n}</span>
     </div>`;
+  const colaboradores = ranking.length
+    ? `<div class="placar-lista">
+        ${ranking.map(linha).join('')}
+        <div class="placar-item placar-total">
+          <span class="placar-nome">Total<span class="placar-tipos">${esc(resumoTipos(total))}</span></span>
+          ${VALOR_MATRICULA && ehGestora() ? `<span class="placar-valor" title="Soma dos colaboradores (suas matrículas não entram) · ${dica()}">A pagar ${reais(aPagar)}</span>` : ''}
+          <span class="placar-n">${total.n}</span>
+        </div>
+      </div>`
+    : '<p class="pequeno">Nenhuma matrícula registrada neste mês ainda.</p>';
+
+  const meta = metaDoMes(ano, mes);
+  const blocoPolo = (p) => {
+    const c = porPolo[p.id];
+    const alvo = Math.max(0, Math.round(Number(meta.valores[p.id]) || 0));
+    const pct = alvo ? Math.round((c.n / alvo) * 100) : 0;
+    const andamento = !alvo
+      ? '<p class="meta-info">Meta não definida</p>'
+      : `<div class="meta-barra${c.n >= alvo ? ' meta-batida' : ''}" role="progressbar" aria-label="Meta do polo ${esc(p.curto)}" aria-valuemin="0" aria-valuemax="${alvo}" aria-valuenow="${Math.min(c.n, alvo)}"><span style="width:${Math.min(100, pct)}%"></span></div>
+         <p class="meta-info">${c.n >= alvo ? `🎉 Meta batida! (${pct}%)` : `${pct}% · faltam <strong>${alvo - c.n}</strong>`}</p>`;
+    return `
+      <div class="meta-polo polo-${esc(p.id)}">
+        <div class="meta-linha">
+          <span class="meta-nome">📍 ${esc(p.curto)}${c.n ? `<span class="placar-tipos">${esc(resumoTipos(c))}</span>` : ''}</span>
+          <span class="meta-num">${c.n}${alvo ? `<small> / ${alvo}</small>` : ''}</span>
+        </div>
+        ${andamento}
+      </div>`;
+  };
+  const avisos = [
+    semPolo.n && `⚠️ ${semPolo.n} ${semPolo.n === 1 ? 'matrícula sem polo (não entra' : 'matrículas sem polo (não entram'} na meta): edite o lead em Matriculado e informe o polo.`,
+    total.semTipo && '⚠️ Matrículas sem tipo não entram no valor: edite o lead em Matriculado e marque Graduação ou Pós.',
+  ].filter(Boolean);
+
   $('#placar').innerHTML = `
     <div class="placar-topo">
       <button type="button" class="btn btn-mini" data-acao="mes-anterior" aria-label="Mês anterior">◀</button>
-      <strong>🏆 Matrículas de ${MESES[mes]}/${ano}</strong>
+      <strong>🏆 ${MESES[mes]}/${ano}</strong>
       <button type="button" class="btn btn-mini" data-acao="mes-seguinte" aria-label="Próximo mês" ${ehMesAtual ? 'disabled' : ''}>▶</button>
     </div>
-    ${
-      ranking.length
-        ? `<div class="placar-lista">
-            ${ranking.map(linha).join('')}
-            <div class="placar-item placar-total">
-              <span class="placar-nome">Total<span class="placar-tipos">${esc(resumoTipos(total))}</span></span>
-              ${VALOR_MATRICULA && ehGestora() ? `<span class="placar-valor" title="Soma dos colaboradores (suas matrículas não entram) · ${dica()}">A pagar ${reais(aPagar)}</span>` : ''}
-              <span class="placar-n">${total.n}</span>
-            </div>
-          </div>
-          ${total.semTipo ? '<p class="pequeno placar-aviso">⚠️ Matrículas sem tipo não entram no valor: edite o lead em Matriculado e marque Graduação ou Pós.</p>' : ''}`
-        : '<p class="pequeno">Nenhuma matrícula registrada neste mês ainda.</p>'
-    }`;
+    <div class="placar-grade">
+      <div class="placar-bloco">
+        <h3 class="placar-subtitulo">👥 Matrículas por colaborador</h3>
+        ${colaboradores}
+      </div>
+      <div class="placar-bloco">
+        <h3 class="placar-subtitulo">🎯 Meta de cada polo
+          ${ehGestora() ? '<button type="button" class="btn btn-mini" data-acao="editar-metas">✏️ Metas</button>' : ''}
+        </h3>
+        <div class="metas-lista">${POLOS.map(blocoPolo).join('')}</div>
+        ${meta.herdada ? `<p class="pequeno meta-origem">Meta definida em ${esc(nomeMes(meta.de))} (vale até ser alterada).</p>` : ''}
+      </div>
+    </div>
+    ${avisos.map((a) => `<p class="pequeno placar-aviso">${a}</p>`).join('')}`;
+}
+
+// Metas do mês escolhido no quadro (só a gestora edita).
+function abrirMetas() {
+  const { ano, mes } = estado.mesPlacar;
+  const { valores } = metaDoMes(ano, mes);
+  $('#dlgMetasTitulo').textContent = `Metas de ${MESES[mes]}/${ano}`;
+  $('#listaMetas').innerHTML = POLOS.map(
+    (p) => `<label>📍 Polo ${esc(p.curto)}
+        <input name="meta-${esc(p.id)}" type="number" inputmode="numeric" min="0" max="9999" step="1" placeholder="Sem meta" value="${Number(valores[p.id]) > 0 ? Number(valores[p.id]) : ''}">
+      </label>`,
+  ).join('');
+  $('#dlgMetas').showModal();
+  $('#listaMetas input')?.focus();
+}
+
+async function salvarMetas(e) {
+  e.preventDefault();
+  const { ano, mes } = estado.mesPlacar;
+  const f = $('#formMetas');
+  const valores = Object.fromEntries(POLOS.map((p) => [p.id, Math.min(9999, Math.max(0, Math.round(Number(f[`meta-${p.id}`].value) || 0)))]));
+  $('#dlgMetas').close();
+  try {
+    await estado.store.salvarMetas(chaveMes(ano, mes), valores);
+    toast(`Metas de ${MESES[mes]}/${ano} salvas`);
+  } catch (err) {
+    console.error(err);
+    toast(`Erro ao salvar as metas: ${err.message || err}`, 'erro');
+  }
 }
 
 // ---------- funil
 
 function linhaTiposLead(l) {
   const c = tiposDoLead(l);
-  if (c.semTipo) {
-    return `<button type="button" class="cob-sem-data lead-sem-tipo" data-acao="editar-lead" data-id="${esc(l.id)}">⚠️ Informar o tipo da matrícula</button>`;
-  }
-  return `<p class="lead-tipos">${esc(resumoTipos(c))}</p>`;
+  const polo = poloDoLead(l);
+  const linhaPolo = polo
+    ? `<span class="cob-polo polo-${esc(polo.id)}">📍 ${esc(polo.curto)}</span>`
+    : `<button type="button" class="cob-sem-data lead-sem-tipo" data-acao="editar-lead" data-id="${esc(l.id)}">⚠️ Informar o polo da matrícula</button>`;
+  const linhaTipos = c.semTipo
+    ? `<button type="button" class="cob-sem-data lead-sem-tipo" data-acao="editar-lead" data-id="${esc(l.id)}">⚠️ Informar o tipo da matrícula</button>`
+    : `<p class="lead-tipos">${esc(resumoTipos(c))}</p>`;
+  return linhaPolo + linhaTipos;
 }
 
 function cardLead(l) {
@@ -835,7 +933,7 @@ function renderQuadroLeads() {
     const vazio = !estado.leads.length
       ? 'Clique em + Novo lead para começar.'
       : ehMatr && !todosOsMeses
-        ? `Nenhuma matrícula em ${MESES[mes]}/${ano}. Use ◀ no placar para ver outros meses.`
+        ? `Nenhuma matrícula em ${MESES[mes]}/${ano}. Use ◀ ▶ em "Matrículas e metas" (acima) para ver outros meses.`
         : 'Nenhum lead aqui.';
     col.querySelector('.coluna-lista').innerHTML = daEtapa.length ? daEtapa.map(cardLead).join('') : `<p class="coluna-vazia">${vazio}</p>`;
   }
@@ -960,6 +1058,7 @@ function abrirFormLead(lead, opcoes = {}) {
   f.obs.value = lead?.obs || '';
   $('#campoMatriculas').hidden = st !== 'matriculado';
   renderTiposMatricula(Array.isArray(lead?.matriculasTipos) ? lead.matriculasTipos : []);
+  renderPoloMatricula(lead?.polo);
   $('#leadDicaMatricula').hidden = !estado.registrandoMatricula;
   $('#btnExcluirLead').hidden = !lead;
   $('#dlgLead').showModal();
@@ -985,6 +1084,17 @@ function renderTiposMatricula(valores) {
         (t) => `<label class="opcao-tipo"><input type="radio" name="tipoMatricula${i}" value="${t.id}" required ${valores[i] === t.id ? 'checked' : ''}> ${t.icone} ${esc(t.nome)}</label>`,
       ).join('')}
     </div>`).join('');
+}
+
+// Polo da matrícula (obrigatório no status Matriculado). Fora dele o campo some e não trava o "Salvar".
+function renderPoloMatricula(valor) {
+  const matriculado = $('#formLead').status.value === 'matriculado';
+  $('#campoPoloMatricula').hidden = !matriculado;
+  $('#listaPoloMatricula').innerHTML = matriculado
+    ? POLOS.map(
+        (p) => `<label class="opcao-tipo"><input type="radio" name="poloMatricula" value="${esc(p.id)}" required ${valor === p.id ? 'checked' : ''}> 📍 ${esc(p.curto)}</label>`,
+      ).join('')
+    : '';
 }
 
 // Tipos marcados agora no formulário (mantém as escolhas ao mudar a quantidade).
@@ -1026,6 +1136,13 @@ async function salvarLead(e) {
       return;
     }
     dados.matriculasTipos = tipos;
+    const polo = $('#listaPoloMatricula input:checked')?.value;
+    if (!poloPorId[polo]) {
+      toast('Informe o polo em que o aluno foi matriculado', 'erro');
+      $('#listaPoloMatricula input')?.focus();
+      return;
+    }
+    dados.polo = polo;
   }
   const anterior = estado.leads.find((l) => l.id === id);
   const jaMatriculado = Boolean(anterior) && statusDe(anterior) === 'matriculado';
@@ -1047,14 +1164,27 @@ async function salvarLead(e) {
   $('#dlgLead').close();
   const gravar = (d) => (id ? estado.store.atualizar(id, d, opcoes) : estado.store.criar(d, opcoes));
   try {
-    try {
-      await gravar(dados);
-    } catch (err) {
-      // Regras do Firestore ainda sem o campo do tipo: salva a matrícula sem ele, para não travar o colaborador.
-      if (err.code !== 'permission-denied' || !dados.matriculasTipos) throw err;
-      const { matriculasTipos, ...semTipos } = dados;
-      await gravar(semTipos);
-      toast('Matrícula salva, mas sem o tipo: a gestora precisa publicar as regras novas do Firestore.', 'erro');
+    // Regras do Firestore ainda sem um campo novo (polo, tipo): salva a matrícula sem ele, para não travar o colaborador.
+    const opcionais = [
+      ['polo', 'o polo'],
+      ['matriculasTipos', 'o tipo'],
+    ];
+    let tentativa = dados;
+    const semCampos = [];
+    for (;;) {
+      try {
+        await gravar(tentativa);
+        break;
+      } catch (err) {
+        const campo = opcionais.find(([k]) => k in tentativa);
+        if (err.code !== 'permission-denied' || !campo) throw err;
+        const { [campo[0]]: _, ...resto } = tentativa;
+        tentativa = resto;
+        semCampos.push(campo[1]);
+      }
+    }
+    if (semCampos.length) {
+      toast(`Matrícula salva, mas sem ${semCampos.join(' e ')}: a gestora precisa publicar as regras novas do Firestore.`, 'erro');
       return;
     }
     toast(novaMatricula ? '🎉 Matrícula registrada!' : id ? 'Lead atualizado' : 'Lead cadastrado');
@@ -1142,13 +1272,14 @@ function exportarCsv() {
     const s = String(v ?? '');
     return `"${(/^[=+\-@\t\r]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
   };
-  const cabecalho = ['Nome', 'WhatsApp', 'Status', 'Matrículas', 'Graduação', 'Pós-graduação', 'Sem tipo', 'Matriculado em', 'Observação', 'Criado em', 'Criado por', 'Atualizado em', 'Atualizado por'];
+  const cabecalho = ['Nome', 'WhatsApp', 'Status', 'Polo', 'Matrículas', 'Graduação', 'Pós-graduação', 'Sem tipo', 'Matriculado em', 'Observação', 'Criado em', 'Criado por', 'Atualizado em', 'Atualizado por'];
   const linhas = [...estado.leads]
     .sort((a, b) => (a.criadoEm || 0) - (b.criadoEm || 0))
     .map((l) => [
       l.nome || '',
       l.telefone,
       statusPorId[statusDe(l)].nome,
+      poloDoLead(l)?.curto || '',
       statusDe(l) === 'matriculado' ? qtdMatriculas(l) : '',
       statusDe(l) === 'matriculado' ? tiposDoLead(l).grad : '',
       statusDe(l) === 'matriculado' ? tiposDoLead(l).pos : '',
@@ -1249,6 +1380,8 @@ async function executarAcao(acao, el) {
     }
     case 'editar-nome':
       return editarMeuNome();
+    case 'editar-metas':
+      return ehGestora() && abrirMetas();
     case 'mes-anterior':
     case 'mes-seguinte': {
       const d = new Date(estado.mesPlacar.ano, estado.mesPlacar.mes + (acao === 'mes-anterior' ? -1 : 1), 1);
@@ -1277,6 +1410,7 @@ $('#formLead').status.addEventListener('change', (e) => {
   $('#campoMatriculas').hidden = e.target.value !== 'matriculado';
   const lead = estado.leads.find((l) => l.id === estado.editandoId);
   renderTiposMatricula(Array.isArray(lead?.matriculasTipos) ? lead.matriculasTipos : []);
+  renderPoloMatricula($('#listaPoloMatricula input:checked')?.value || lead?.polo);
 });
 $('#formLead').matriculas.addEventListener('input', () => renderTiposMatricula(tiposMarcados()));
 // Fechou o cadastro sem salvar (ex.: arrastou para "Matriculado" e cancelou): o card volta para onde estava.
@@ -1295,6 +1429,7 @@ $('#buscaLead').addEventListener('input', (e) => {
 });
 
 $('#formLead').addEventListener('submit', salvarLead);
+$('#formMetas').addEventListener('submit', salvarMetas);
 
 $('#msgCurso').addEventListener('change', (e) => {
   const tipo = cursoPorId[e.target.value]?.tipo;
@@ -1427,8 +1562,12 @@ function abrirApp() {
   estado.store.ouvirPerfis?.((perfis) => {
     estado.perfis = perfis;
     estado.perfisCarregados = true;
-    if (!$('#leadsConteudo').hidden) renderPlacar();
+    if (!$('#quadroMatriculas').hidden) renderPlacar();
     corrigirMeuNomeNosLeads();
+  });
+  estado.store.ouvirMetas?.((metas) => {
+    estado.metas = metas;
+    if (!$('#quadroMatriculas').hidden) renderPlacar();
   });
 
   estado.semPermissao = false;

@@ -2,8 +2,8 @@
 // Os alunos ficam no Firestore (coleção "cobrancas"); as regras liberam
 // leitura e escrita apenas para o e-mail da gestora.
 
-import { FIREBASE_CONFIG } from './config.js?v=202612111926';
-import Sortable from './vendor/sortable.esm.js?v=202612111926';
+import { FIREBASE_CONFIG } from './config.js?v=202612111940';
+import Sortable from './vendor/sortable.esm.js?v=202612111940';
 import {
   $,
   esc,
@@ -16,7 +16,7 @@ import {
   linkWhats,
   primeiroNome,
   POLOS,
-} from './util.js?v=202612111926';
+} from './util.js?v=202612111940';
 
 const GESTORA = 'agaleriacampos@gmail.com';
 // Polos (POLOS, em util.js). Alunos cadastrados antes do campo "polo" contam como o primeiro (Ipupiara).
@@ -358,13 +358,20 @@ function cardAluno(a) {
     </article>`;
 }
 
-// Aguardando deferimento: card menor, só com o básico (nome, data prevista, polo, curso e ações).
+// Aguardando deferimento e Cancelado: card menor, só com o básico (nome, data prevista, polo, curso e ações).
+const ETAPAS_COMPACTAS = [ETAPA_PEDIDO, 'deferido'];
 function cardPedido(a) {
   const alerta = paraConferir(a);
+  const pedido = a.etapa === ETAPA_PEDIDO;
   const destinos = ETAPAS.filter((e) => e.id !== a.etapa)
     .map((e) => `<option value="${e.id}">${e.icone} ${esc(e.nome)}</option>`)
     .join('');
-  const data = !ehDataISO(a.previsaoCancelamento)
+  // Cancelado: mostra só a data em que o pedido foi feito (neutra); sem data, não pede nada.
+  const data = !pedido
+    ? ehDataISO(a.previsaoCancelamento)
+      ? `<span class="cob-mini-data neutra" title="Data do pedido de cancelamento">📝 ${esc(dataBR(somarDias(a.previsaoCancelamento, -DIAS_DEFERIMENTO)))}</span>`
+      : ''
+    : !ehDataISO(a.previsaoCancelamento)
     ? `<button type="button" class="cob-mini-data sem-data" data-acao="editar" data-id="${esc(a.id)}" title="Informar a data da solicitação">📅 Informar data</button>`
     : `<span class="cob-mini-data${alerta ? ' vencida' : ''}" title="${alerta ? 'Previsão vencida: conferir o deferimento' : 'Previsão do deferimento'}">${alerta ? '⚠️' : '📅'} ${esc(dataBR(a.previsaoCancelamento))}</span>`;
   return `
@@ -468,7 +475,12 @@ function renderQuadro() {
   $('.cob-etapa').className = `cob-etapa et-${etapa.id}`;
   const listaEl = $('#cobLista');
   listaEl.dataset.etapa = etapa.id;
-  listaEl.classList.toggle('lista-mini', etapa.id === ETAPA_PEDIDO);
+  listaEl.classList.toggle('lista-mini', ETAPAS_COMPACTAS.includes(etapa.id));
+  // Cancelado: cards menores, de A a Z.
+  if (doEtapa.length && etapa.id !== ETAPA_PEDIDO && ETAPAS_COMPACTAS.includes(etapa.id)) {
+    listaEl.innerHTML = [...doEtapa].sort((x, y) => String(x.nome || '').localeCompare(String(y.nome || ''), 'pt-BR', { sensitivity: 'base' })).map(cardPedido).join('');
+    return;
+  }
   if (doEtapa.length && etapa.id === ETAPA_PEDIDO) {
     // Pedido de cancelamento: os vencidos (conferir deferimento) primeiro, do mais antigo;
     // depois todos em ordem alfabética.

@@ -616,6 +616,7 @@ body.cob-arrastando .cob-menu-item:not(.ativo) .cob-menu-btn { outline: 2px dash
 .cob-lista .cob-mini h4 { font-size: 0.82rem; line-height: 1.2; margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .cob-mini-data { flex-shrink: 0; font: inherit; font-size: 0.72rem; font-weight: 700; color: #155e75; background: #e0f2fe; border: 0; border-radius: 6px; padding: 1px 6px; white-space: nowrap; }
 .cob-mini-data.vencida { color: #991b1b; background: #fee2e2; }
+.cob-mini-data.neutra { color: #4b5563; background: #f1f2f4; }
 .cob-mini-data.sem-data { color: #b45309; background: #fff4d6; border: 1px dashed #f5d27a; cursor: pointer; }
 .cob-mini-tags { display: flex; gap: 4px; flex-wrap: wrap; min-width: 0; white-space: nowrap; }
 .cob-mini-tags .cob-polo, .cob-mini-tags .cob-tipo { font-size: 0.68rem; padding: 0 6px; }
@@ -705,6 +706,10 @@ body.cob-arrastando .cob-menu-item:not(.ativo) .cob-menu-btn { outline: 2px dash
 .form .metas-check { flex-direction: row; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; }
 .form .metas-check input { width: auto; margin: 0; }
 .lead-tipos { font-size: 0.78rem; font-weight: 600; color: #166534; }
+.lead-matrs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; font-size: 0.76rem; font-weight: 600; color: #166534; }
+.matr-autor { font-size: 0.78rem; font-weight: 600; color: var(--suave); }
+.form label.matr-autor { flex-direction: row; align-items: center; gap: 4px; }
+.form .matr-autor select { width: auto; max-width: 11em; padding: 3px 6px; font-size: 0.8rem; }
 .tipos-matricula { border: 1px solid var(--borda); border-radius: 10px; padding: 8px 10px 10px; margin: 0; display: flex; flex-direction: column; gap: 6px; }
 .tipos-matricula legend { font-size: 0.85rem; font-weight: 600; color: #3b414a; padding: 0 4px; }
 #listaTiposMatricula { display: flex; flex-direction: column; gap: 6px; }

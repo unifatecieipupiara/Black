@@ -1,7 +1,7 @@
-import { FIREBASE_CONFIG } from './config.js?v=202612111926';
-import { criarArmazenamento } from './armazenamento.js?v=202612111926';
-import { abrirDados, ChaveIncorreta, formatoDeChaveValido } from './cofre.js?v=202612111926';
-import Sortable from './vendor/sortable.esm.js?v=202612111926';
+import { FIREBASE_CONFIG } from './config.js?v=202612111940';
+import { criarArmazenamento } from './armazenamento.js?v=202612111940';
+import { abrirDados, ChaveIncorreta, formatoDeChaveValido } from './cofre.js?v=202612111940';
+import Sortable from './vendor/sortable.esm.js?v=202612111940';
 import {
   $,
   esc,
@@ -18,7 +18,7 @@ import {
   dataHora,
   primeiroNome,
   POLOS,
-} from './util.js?v=202612111926';
+} from './util.js?v=202612111940';
 
 // Dados da campanha: só existem depois do login (vêm criptografados — ver cofre.js).
 let POLO = {};
@@ -693,13 +693,42 @@ const TIPOS_MATRICULA = [
 ];
 const tipoMatriculaValido = (t) => TIPOS_MATRICULA.some((x) => x.id === t);
 
+// Cada matrícula do lead, com tipo, quem matriculou e quando ("matriculasInfo": [{ tipo, por, porNome, em }]).
+// "por" é o uid de quem matriculou; "porNome" só nas antigas sem uid; "em" em milissegundos.
+// Assim o mesmo aluno pode ter a 2ª matrícula feita por outra pessoa, em outro dia (e até outro mês).
+// Leads de antes desse registro: todas as matrículas com a data e o autor gravados no lead.
+function matriculasDoLead(l) {
+  if (statusDe(l) !== 'matriculado') return [];
+  if (Array.isArray(l.matriculasInfo) && l.matriculasInfo.length) {
+    return l.matriculasInfo.slice(0, 20).map((m) => ({
+      tipo: tipoMatriculaValido(m?.tipo) ? m.tipo : '',
+      por: typeof m?.por === 'string' ? m.por : '',
+      porNome: typeof m?.porNome === 'string' ? m.porNome : '',
+      em: Number(m?.em) || null,
+    }));
+  }
+  const tipos = Array.isArray(l.matriculasTipos) ? l.matriculasTipos : [];
+  const por = l.matriculadoPor || '';
+  return Array.from({ length: qtdMatriculas(l) }, (_, i) => ({
+    tipo: tipoMatriculaValido(tipos[i]) ? tipos[i] : '',
+    por,
+    porNome: por ? '' : l.atualizadoPor || '',
+    em: quandoMatricula(l),
+  }));
+}
+const autorMatricula = (m) =>
+  m.por ? estado.perfis[m.por] || (m.por === estado.usuario?.uid ? estado.usuario.nome : '') || 'Usuário sem nome' : m.porNome || 'Sem registro';
+const ultimaMatricula = (l) => Math.max(0, ...matriculasDoLead(l).map((m) => m.em || 0));
+const chaveTipo = (t) => (t === 'graduacao' ? 'grad' : t === 'pos' ? 'pos' : 'semTipo');
+
 // Quantas matrículas de cada tipo o lead tem (as antigas, sem tipo, ficam em "semTipo").
 function tiposDoLead(l) {
-  const n = qtdMatriculas(l);
-  const tipos = (Array.isArray(l.matriculasTipos) ? l.matriculasTipos : []).slice(0, n);
-  const grad = tipos.filter((t) => t === 'graduacao').length;
-  const pos = tipos.filter((t) => t === 'pos').length;
-  return { n, grad, pos, semTipo: n - grad - pos };
+  const c = { n: 0, grad: 0, pos: 0, semTipo: 0 };
+  for (const m of matriculasDoLead(l)) {
+    c.n += 1;
+    c[chaveTipo(m.tipo)] += 1;
+  }
+  return c;
 }
 
 // Polo em que o aluno foi matriculado (campo "polo" do lead; obrigatório ao registrar a matrícula).
@@ -731,13 +760,13 @@ const resumoTipos = (c) =>
 // Data e autor da matrícula. Matrículas antigas (antes do registro de data e autor)
 // usam a última atualização e quem atualizou o lead.
 const quandoMatricula = (l) => l.matriculadoEm || l.atualizadoEm || null;
-const quemMatriculou = (l) => (l.matriculadoPor ? estado.perfis[l.matriculadoPor] || 'Usuário sem nome' : l.atualizadoPor || 'Sem registro');
-function matriculadoNoMes(l, ano, mes) {
-  const quando = quandoMatricula(l);
-  if (!quando) return false;
-  const d = new Date(quando);
+function noMes(ms, ano, mes) {
+  if (!ms) return false;
+  const d = new Date(ms);
   return d.getFullYear() === ano && d.getMonth() === mes;
 }
+// O lead aparece no mês de cada uma das suas matrículas.
+const matriculadoNoMes = (l, ano, mes) => matriculasDoLead(l).some((m) => noMes(m.em, ano, mes));
 
 function matriculasDoMes(ano, mes) {
   const porUsuario = new Map();
@@ -745,18 +774,18 @@ function matriculasDoMes(ano, mes) {
   const vazio = () => ({ n: 0, grad: 0, pos: 0, semTipo: 0 });
   const porPolo = Object.fromEntries(POLOS.map((p) => [p.id, vazio()]));
   const semPolo = vazio();
+  // Cada matrícula conta para quem a fez, no mês em que foi feita.
   for (const l of estado.leads) {
-    if (statusDe(l) !== 'matriculado' || !matriculadoNoMes(l, ano, mes)) continue;
     const doPolo = porPolo[poloDoLead(l)?.id] || semPolo;
-    const nome = quemMatriculou(l);
-    const chave = l.matriculadoPor || `nome:${nome}`;
-    if (!porUsuario.has(chave)) porUsuario.set(chave, { nome, uid: l.matriculadoPor || null, n: 0, grad: 0, pos: 0, semTipo: 0 });
-    const item = porUsuario.get(chave);
-    const c = tiposDoLead(l);
-    for (const k of ['n', 'grad', 'pos', 'semTipo']) {
-      item[k] += c[k];
-      total[k] += c[k];
-      doPolo[k] += c[k];
+    for (const m of matriculasDoLead(l)) {
+      if (!noMes(m.em, ano, mes)) continue;
+      const nome = autorMatricula(m);
+      const chave = m.por || `nome:${nome}`;
+      if (!porUsuario.has(chave)) porUsuario.set(chave, { nome, uid: m.por || null, n: 0, grad: 0, pos: 0, semTipo: 0 });
+      for (const alvo of [porUsuario.get(chave), total, doPolo]) {
+        alvo.n += 1;
+        alvo[chaveTipo(m.tipo)] += 1;
+      }
     }
   }
   return { ranking: [...porUsuario.values()].sort((a, b) => b.n - a.n || a.nome.localeCompare(b.nome, 'pt-BR')), total, porPolo, semPolo };
@@ -1020,7 +1049,7 @@ function conferirPolos() {
     grupo('⚠️ Linha sem polo', por('sem-polo'), (l) => `<li>${esc(l.item.texto)}</li>`) +
     grupo('⚠️ Mesmo aluno com polos diferentes', por('conflito'), (l) => `<li>${esc(l.item.texto)}</li>`) +
     grupo('✔️ Já estava com esse polo', por('ja-certo'), (l) => `<li>${quem(l.lead)} → 📍 ${esc(nomePolo(l.item.polo))}</li>`) +
-    grupo('ℹ️ Matriculados ainda sem polo (não estão na lista)', faltando, (l) => `<li>${quem(l)} <span class="pequeno">· ${esc(dataCurta(quandoMatricula(l)))}</span></li>`);
+    grupo('ℹ️ Matriculados ainda sem polo (não estão na lista)', faltando, (l) => `<li>${quem(l)} <span class="pequeno">· ${esc(dataCurta(ultimaMatricula(l)))}</span></li>`);
   $('#polosPrevia').hidden = false;
   const botao = $('#polosAplicar');
   botao.disabled = !previaPolos.length;
@@ -1039,7 +1068,7 @@ function abrirPolos() {
 
 // Campos e valores que as regras do Firestore aceitam num lead (firestore.rules → leadValido).
 // Serve para explicar por que o Firebase recusou salvar um lead.
-const CAMPOS_LEAD = ['nome', 'telefone', 'status', 'obs', 'matriculas', 'matriculasTipos', 'matriculadoEm', 'matriculadoPor', 'polo', 'criadoEm', 'criadoPor', 'atualizadoEm', 'atualizadoPor'];
+const CAMPOS_LEAD = ['nome', 'telefone', 'status', 'obs', 'matriculas', 'matriculasTipos', 'matriculasInfo', 'matriculadoEm', 'matriculadoPor', 'polo', 'criadoEm', 'criadoPor', 'atualizadoEm', 'atualizadoPor'];
 const STATUS_REGRAS = ['contatar', 'andamento', 'sem_retorno', 'matriculado', 'perdido'];
 function problemasDoLead(l) {
   const p = [];
@@ -1115,10 +1144,14 @@ function linhaTiposLead(l) {
   const linhaPolo = polo
     ? `<span class="cob-polo polo-${esc(polo.id)}">📍 ${esc(polo.curto)}</span>`
     : `<button type="button" class="cob-sem-data lead-sem-tipo" data-acao="editar-lead" data-id="${esc(l.id)}">⚠️ Informar o polo da matrícula</button>`;
-  const linhaTipos = c.semTipo
+  const rotulo = { graduacao: '🎓 Grad.', pos: '📚 Pós' };
+  const linhas = matriculasDoLead(l)
+    .map((m) => `<li>${rotulo[m.tipo] || '⚠️ sem tipo'} · ${esc(primeiroNome(autorMatricula(m)))}${m.em ? ` · ${esc(dataCurta(m.em))}` : ''}</li>`)
+    .join('');
+  const semTipo = c.semTipo
     ? `<button type="button" class="cob-sem-data lead-sem-tipo" data-acao="editar-lead" data-id="${esc(l.id)}">⚠️ Informar o tipo da matrícula</button>`
-    : `<p class="lead-tipos">${esc(resumoTipos(c))}</p>`;
-  return linhaPolo + linhaTipos;
+    : '';
+  return `${linhaPolo}<ul class="lead-matrs" title="Tipo · quem matriculou · data">${linhas}</ul>${semTipo}`;
 }
 
 function cardLead(l) {
@@ -1128,10 +1161,11 @@ function cardLead(l) {
     ? `<a class="cob-tel" href="${esc(linkWhats(l.telefone))}"${alvoWhats} title="Abrir conversa no WhatsApp">📱 ${esc(l.telefone)}</a>`
     : '';
   const titulo = l.nome ? esc(l.nome) : l.telefone ? esc(l.telefone) : 'Sem número';
-  const n = qtdMatriculas(l);
+  const n = matriculasDoLead(l).length;
+  // Matriculado: data e autor de cada matrícula ficam na lista do card.
   const meta =
-    st === 'matriculado' && quandoMatricula(l)
-      ? `Matriculado em ${dataCurta(quandoMatricula(l))} por ${esc(primeiroNome(quemMatriculou(l)))}`
+    st === 'matriculado'
+      ? ''
       : l.atualizadoEm
         ? `Atualizado em ${dataCurta(l.atualizadoEm)}${l.atualizadoPor ? ` por ${esc(primeiroNome(l.atualizadoPor))}` : ''}`
         : '';
@@ -1168,7 +1202,7 @@ function renderQuadroLeads() {
     const ehMatr = s.id === 'matriculado';
     const daEtapa = lista
       .filter((l) => statusDe(l) === s.id && (!ehMatr || todosOsMeses || matriculadoNoMes(l, ano, mes)))
-      .sort((a, b) => (ehMatr ? (quandoMatricula(b) || 0) - (quandoMatricula(a) || 0) : (b.atualizadoEm || 0) - (a.atualizadoEm || 0)));
+      .sort((a, b) => (ehMatr ? ultimaMatricula(b) - ultimaMatricula(a) : (b.atualizadoEm || 0) - (a.atualizadoEm || 0)));
     const col = document.querySelector(`#quadroLeads .coluna[data-etapa="${s.id}"]`);
     col.querySelector('.coluna-n').textContent = daEtapa.length;
     if (ehMatr) col.querySelector('.coluna-mes').textContent = todosOsMeses ? '· todos os meses' : `· ${MESES[mes]}/${ano}`;
@@ -1299,7 +1333,10 @@ function abrirFormLead(lead, opcoes = {}) {
   f.matriculas.value = lead?.matriculas || 1;
   f.obs.value = lead?.obs || '';
   $('#campoMatriculas').hidden = st !== 'matriculado';
-  renderTiposMatricula(Array.isArray(lead?.matriculasTipos) ? lead.matriculasTipos : []);
+  // Matrículas já registradas (cada uma mantém quem fez e quando); as novas ficam com quem está salvando.
+  matriculasNoForm = lead ? matriculasDoLead(lead) : [];
+  $('#listaTiposMatricula').innerHTML = ''; // não aproveita escolhas do lead aberto antes
+  renderTiposMatricula();
   renderPoloMatricula(lead?.polo);
   $('#leadDicaMatricula').hidden = !estado.registrandoMatricula;
   $('#btnExcluirLead').hidden = !lead;
@@ -1307,11 +1344,35 @@ function abrirFormLead(lead, opcoes = {}) {
   (estado.registrandoMatricula ? f.nome : f.telefone).focus();
 }
 
-// Uma linha por matrícula, para marcar Graduação ou Pós (obrigatório no status Matriculado).
+// Uma linha por matrícula: Graduação ou Pós (obrigatório no status Matriculado) e quem matriculou.
 // Só existe no formulário quando o status é Matriculado (assim não trava o "Salvar" nos outros status).
-function renderTiposMatricula(valores) {
+// As já registradas mantêm autor e data; as novas são de quem está salvando (a gestora pode escolher outra pessoa).
+let matriculasNoForm = [];
+const valorAutor = (m) => (m.por ? `uid:${m.por}` : m.porNome ? `nome:${m.porNome}` : '');
+
+// O que está marcado agora no formulário (mantém as escolhas ao mudar a quantidade).
+const linhasMatriculaForm = () =>
+  Array.from($('#listaTiposMatricula').querySelectorAll('.tipo-matr-linha'), (linha) => ({
+    tipo: linha.querySelector('input:checked')?.value || '',
+    autor: linha.querySelector('select.matr-por')?.value ?? null,
+  }));
+const tiposMarcados = () => linhasMatriculaForm().map((x) => x.tipo);
+
+function opcoesAutor(selecionado) {
+  const pessoas = new Map(Object.entries(estado.perfis).filter(([, nome]) => nome).map(([uid, nome]) => [`uid:${uid}`, nome]));
+  const u = estado.usuario;
+  if (u?.uid && !pessoas.has(`uid:${u.uid}`)) pessoas.set(`uid:${u.uid}`, u.nome || 'Você');
+  if (selecionado && !pessoas.has(selecionado)) pessoas.set(selecionado, selecionado.startsWith('nome:') ? selecionado.slice(5) : 'Usuário sem nome');
+  return [...pessoas]
+    .sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'))
+    .map(([v, nome]) => `<option value="${esc(v)}" ${v === selecionado ? 'selected' : ''}>${esc(nome)}</option>`)
+    .join('');
+}
+
+function renderTiposMatricula() {
   const f = $('#formLead');
   const matriculado = f.status.value === 'matriculado';
+  const atuais = linhasMatriculaForm();
   $('#campoTiposMatricula').hidden = !matriculado;
   if (!matriculado) {
     $('#listaTiposMatricula').innerHTML = '';
@@ -1319,13 +1380,23 @@ function renderTiposMatricula(valores) {
   }
   const n = Math.min(20, Math.max(1, Math.round(Number(f.matriculas.value) || 1)));
   $('#campoTiposMatricula legend').textContent = n === 1 ? 'Tipo da matrícula *' : 'Tipo de cada matrícula *';
-  $('#listaTiposMatricula').innerHTML = Array.from({ length: n }, (_, i) => `
-    <div class="tipo-matr-linha" role="radiogroup" aria-label="Matrícula ${i + 1}">
+  const eu = estado.usuario?.uid ? `uid:${estado.usuario.uid}` : '';
+  $('#listaTiposMatricula').innerHTML = Array.from({ length: n }, (_, i) => {
+    const base = matriculasNoForm[i];
+    const tipo = atuais[i]?.tipo || base?.tipo || '';
+    const autor = atuais[i]?.autor ?? (base ? valorAutor(base) : eu);
+    const quem = ehGestora()
+      ? `<label class="matr-autor">por <select class="matr-por" aria-label="Quem fez a ${i + 1}ª matrícula">${opcoesAutor(autor)}</select></label>`
+      : `<span class="matr-autor">${base ? `por ${esc(primeiroNome(autorMatricula(base)))}${base.em ? ` · ${esc(dataCurta(base.em))}` : ''}` : 'por você · nova'}</span>`;
+    return `
+    <div class="tipo-matr-linha" role="group" aria-label="Matrícula ${i + 1}">
       ${n > 1 ? `<span class="tipo-matr-n">${i + 1}ª</span>` : ''}
       ${TIPOS_MATRICULA.map(
-        (t) => `<label class="opcao-tipo"><input type="radio" name="tipoMatricula${i}" value="${t.id}" required ${valores[i] === t.id ? 'checked' : ''}> ${t.icone} ${esc(t.nome)}</label>`,
+        (t) => `<label class="opcao-tipo"><input type="radio" name="tipoMatricula${i}" value="${t.id}" required ${tipo === t.id ? 'checked' : ''}> ${t.icone} ${esc(t.nome)}</label>`,
       ).join('')}
-    </div>`).join('');
+      ${quem}
+    </div>`;
+  }).join('');
 }
 
 // Polo da matrícula (obrigatório no status Matriculado). Fora dele o campo some e não trava o "Salvar".
@@ -1339,9 +1410,6 @@ function renderPoloMatricula(valor) {
     : '';
 }
 
-// Tipos marcados agora no formulário (mantém as escolhas ao mudar a quantidade).
-const tiposMarcados = () =>
-  Array.from($('#listaTiposMatricula').querySelectorAll('.tipo-matr-linha'), (linha) => linha.querySelector('input:checked')?.value || '');
 
 // Usuário (uid) com esse nome no perfil — para dar o crédito certo a matrículas antigas.
 function uidPorNome(nome) {
@@ -1378,6 +1446,19 @@ async function salvarLead(e) {
       return;
     }
     dados.matriculasTipos = tipos;
+    // Quem fez cada matrícula e quando: as já registradas mantêm; as novas são de agora.
+    const agora = Date.now();
+    const eu = estado.usuario?.uid || '';
+    dados.matriculasInfo = linhasMatriculaForm()
+      .slice(0, dados.matriculas)
+      .map((linha, i) => {
+        const base = matriculasNoForm[i];
+        let por = base ? base.por : eu;
+        let porNome = base ? base.porNome : '';
+        if (linha.autor?.startsWith('uid:')) [por, porNome] = [linha.autor.slice(4), ''];
+        else if (linha.autor?.startsWith('nome:')) [por, porNome] = ['', linha.autor.slice(5)];
+        return { tipo: linha.tipo, por, ...(por || !porNome ? {} : { porNome }), em: base?.em || agora };
+      });
     const polo = $('#listaPoloMatricula input:checked')?.value;
     if (!poloPorId[polo]) {
       toast('Informe o polo em que o aluno foi matriculado', 'erro');
@@ -1398,7 +1479,8 @@ async function salvarLead(e) {
     opcoes.fixarMatricula = { em: anterior.atualizadoEm || null, por };
     if (!por) opcoes.manterAutor = true;
   }
-  if (novaMatricula) {
+  // Matrícula nova (ou mais uma no mesmo aluno): o quadro vai para o mês atual.
+  if (novaMatricula || (status === 'matriculado' && dados.matriculas > matriculasNoForm.length)) {
     const agora = new Date();
     estado.mesPlacar = { ano: agora.getFullYear(), mes: agora.getMonth() };
   }
@@ -1408,6 +1490,7 @@ async function salvarLead(e) {
   try {
     // Regras do Firestore ainda sem um campo novo (polo, tipo): salva a matrícula sem ele, para não travar o colaborador.
     const opcionais = [
+      ['matriculasInfo', 'quem fez cada matrícula'],
       ['polo', 'o polo'],
       ['matriculasTipos', 'o tipo'],
     ];
@@ -1514,7 +1597,7 @@ function exportarCsv() {
     const s = String(v ?? '');
     return `"${(/^[=+\-@\t\r]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
   };
-  const cabecalho = ['Nome', 'WhatsApp', 'Status', 'Polo', 'Matrículas', 'Graduação', 'Pós-graduação', 'Sem tipo', 'Matriculado em', 'Observação', 'Criado em', 'Criado por', 'Atualizado em', 'Atualizado por'];
+  const cabecalho = ['Nome', 'WhatsApp', 'Status', 'Polo', 'Matrículas', 'Graduação', 'Pós-graduação', 'Sem tipo', 'Matriculado em', 'Matriculado por', 'Observação', 'Criado em', 'Criado por', 'Atualizado em', 'Atualizado por'];
   const linhas = [...estado.leads]
     .sort((a, b) => (a.criadoEm || 0) - (b.criadoEm || 0))
     .map((l) => [
@@ -1522,11 +1605,12 @@ function exportarCsv() {
       l.telefone,
       statusPorId[statusDe(l)].nome,
       poloDoLead(l)?.curto || '',
-      statusDe(l) === 'matriculado' ? qtdMatriculas(l) : '',
+      statusDe(l) === 'matriculado' ? matriculasDoLead(l).length : '',
       statusDe(l) === 'matriculado' ? tiposDoLead(l).grad : '',
       statusDe(l) === 'matriculado' ? tiposDoLead(l).pos : '',
       statusDe(l) === 'matriculado' ? tiposDoLead(l).semTipo || '' : '',
-      statusDe(l) === 'matriculado' ? dataHora(l.matriculadoEm || l.atualizadoEm) : '',
+      matriculasDoLead(l).map((m) => dataHora(m.em)).join(' | '),
+      matriculasDoLead(l).map((m) => autorMatricula(m)).join(' | '),
       l.obs,
       dataHora(l.criadoEm),
       l.criadoPor,
@@ -1652,10 +1736,10 @@ document.addEventListener('click', (e) => {
 $('#formLead').status.addEventListener('change', (e) => {
   $('#campoMatriculas').hidden = e.target.value !== 'matriculado';
   const lead = estado.leads.find((l) => l.id === estado.editandoId);
-  renderTiposMatricula(Array.isArray(lead?.matriculasTipos) ? lead.matriculasTipos : []);
+  renderTiposMatricula();
   renderPoloMatricula($('#listaPoloMatricula input:checked')?.value || lead?.polo);
 });
-$('#formLead').matriculas.addEventListener('input', () => renderTiposMatricula(tiposMarcados()));
+$('#formLead').matriculas.addEventListener('input', () => renderTiposMatricula());
 // Fechou o cadastro sem salvar (ex.: arrastou para "Matriculado" e cancelou): o card volta para onde estava.
 $('#dlgLead').addEventListener('close', () => {
   estado.registrandoMatricula = false;

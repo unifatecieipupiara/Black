@@ -1,7 +1,7 @@
-import { FIREBASE_CONFIG } from './config.js?v=202612111725';
-import { criarArmazenamento } from './armazenamento.js?v=202612111725';
-import { abrirDados, ChaveIncorreta, formatoDeChaveValido } from './cofre.js?v=202612111725';
-import Sortable from './vendor/sortable.esm.js?v=202612111725';
+import { FIREBASE_CONFIG } from './config.js?v=202612111730';
+import { criarArmazenamento } from './armazenamento.js?v=202612111730';
+import { abrirDados, ChaveIncorreta, formatoDeChaveValido } from './cofre.js?v=202612111730';
+import Sortable from './vendor/sortable.esm.js?v=202612111730';
 import {
   $,
   esc,
@@ -18,7 +18,7 @@ import {
   dataHora,
   primeiroNome,
   POLOS,
-} from './util.js?v=202612111725';
+} from './util.js?v=202612111730';
 
 // Dados da campanha: só existem depois do login (vêm criptografados — ver cofre.js).
 let POLO = {};
@@ -821,12 +821,11 @@ function renderPlacar() {
   const blocoPolo = (p) => {
     const c = porPolo[p.id];
     const m = meta.valores[p.id];
-    const alvo = m.graduacao + m.pos;
+    // Sem total do polo: só a meta de cada tipo de curso.
     return `
       <div class="meta-polo polo-${esc(p.id)}">
         <div class="meta-linha">
           <span class="meta-nome">📍 ${esc(p.curto)}${c.semTipo ? `<span class="placar-tipos">⚠️ ${c.semTipo} sem tipo</span>` : ''}</span>
-          <span class="meta-num">${c.n}${alvo ? `<small> / ${alvo}</small>` : ''}</span>
         </div>
         ${linhaMeta('🎓 Graduação', c.grad, m.graduacao, p.curto)}
         ${linhaMeta('📚 Pós', c.pos, m.pos, p.curto)}

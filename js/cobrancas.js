@@ -2,8 +2,8 @@
 // Os alunos ficam no Firestore (coleção "cobrancas"); as regras liberam
 // leitura e escrita apenas para o e-mail da gestora.
 
-import { FIREBASE_CONFIG } from './config.js?v=202612111730';
-import Sortable from './vendor/sortable.esm.js?v=202612111730';
+import { FIREBASE_CONFIG } from './config.js?v=202612111926';
+import Sortable from './vendor/sortable.esm.js?v=202612111926';
 import {
   $,
   esc,
@@ -16,7 +16,7 @@ import {
   linkWhats,
   primeiroNome,
   POLOS,
-} from './util.js?v=202612111730';
+} from './util.js?v=202612111926';
 
 const GESTORA = 'agaleriacampos@gmail.com';
 // Polos (POLOS, em util.js). Alunos cadastrados antes do campo "polo" contam como o primeiro (Ipupiara).
@@ -358,6 +358,38 @@ function cardAluno(a) {
     </article>`;
 }
 
+// Aguardando deferimento: card menor, só com o básico (nome, data prevista, polo, curso e ações).
+function cardPedido(a) {
+  const alerta = paraConferir(a);
+  const destinos = ETAPAS.filter((e) => e.id !== a.etapa)
+    .map((e) => `<option value="${e.id}">${e.icone} ${esc(e.nome)}</option>`)
+    .join('');
+  const data = !ehDataISO(a.previsaoCancelamento)
+    ? `<button type="button" class="cob-mini-data sem-data" data-acao="editar" data-id="${esc(a.id)}" title="Informar a data da solicitação">📅 Informar data</button>`
+    : `<span class="cob-mini-data${alerta ? ' vencida' : ''}" title="${alerta ? 'Previsão vencida: conferir o deferimento' : 'Previsão do deferimento'}">${alerta ? '⚠️' : '📅'} ${esc(dataBR(a.previsaoCancelamento))}</span>`;
+  return `
+    <article class="cob-card cob-mini${alerta ? ' cob-card-alerta' : ''}" data-id="${esc(a.id)}">
+      <div class="cob-mini-linha">
+        <h4>${esc(a.nome)}</h4>
+        ${data}
+      </div>
+      <div class="cob-mini-linha">
+        <span class="cob-mini-tags">
+          <span class="cob-polo polo-${esc(poloDe(a).id)}">${esc(poloDe(a).curto)}</span>
+          <span class="cob-tipo tipo-${esc(tipoDe(a).id)}">${tipoDe(a).id === 'pos' ? 'Pós' : 'Grad.'}</span>
+        </span>
+        <span class="cob-mini-acoes">
+          <button type="button" class="btn btn-mini btn-primario" data-acao="msg" data-id="${esc(a.id)}" title="Mensagem no WhatsApp" aria-label="Mensagem para ${esc(a.nome)} no WhatsApp">💬</button>
+          <button type="button" class="btn btn-mini" data-acao="editar" data-id="${esc(a.id)}" title="Editar" aria-label="Editar ${esc(a.nome)}">✏️</button>
+          <select class="btn btn-mini cob-mover cob-mover-mini" data-mover="${esc(a.id)}" title="Mover para outra etapa" aria-label="Mover ${esc(a.nome)} para outra etapa">
+            <option value="">➜</option>
+            ${destinos}
+          </select>
+        </span>
+      </div>
+    </article>`;
+}
+
 function renderPolos() {
   const chip = (acao, chave, id, rotulo, n, ativo) =>
     `<button type="button" class="chip ${ativo ? 'ativo' : ''}" data-acao="${acao}" data-${chave}="${id}" aria-pressed="${ativo}">${esc(rotulo)} (${n})</button>`;
@@ -431,18 +463,26 @@ function renderQuadro() {
   const lista = filtrados();
   renderMenu(lista);
   const etapa = etapaPorId[estado.etapaAtual];
-  const doEtapa = lista
-    .filter((a) => a.etapa === etapa.id)
-    // No pedido de cancelamento, os mais urgentes (data mais próxima) primeiro.
-    .sort((x, y) =>
-      etapa.id === ETAPA_PEDIDO
-        ? String(x.previsaoCancelamento || '9999').localeCompare(String(y.previsaoCancelamento || '9999'))
-        : (y.atualizadoEm || 0) - (x.atualizadoEm || 0),
-    );
+  const doEtapa = lista.filter((a) => a.etapa === etapa.id).sort((x, y) => (y.atualizadoEm || 0) - (x.atualizadoEm || 0));
   $('#cobTitulo').innerHTML = `<span aria-hidden="true">${etapa.icone}</span> ${esc(etapa.nome)} <span class="coluna-n">${doEtapa.length}</span>`;
   $('.cob-etapa').className = `cob-etapa et-${etapa.id}`;
   const listaEl = $('#cobLista');
   listaEl.dataset.etapa = etapa.id;
+  listaEl.classList.toggle('lista-mini', etapa.id === ETAPA_PEDIDO);
+  if (doEtapa.length && etapa.id === ETAPA_PEDIDO) {
+    // Pedido de cancelamento: os vencidos (conferir deferimento) primeiro, do mais antigo;
+    // depois todos em ordem alfabética.
+    const porNome = (x, y) => String(x.nome || '').localeCompare(String(y.nome || ''), 'pt-BR', { sensitivity: 'base' });
+    const vencidos = doEtapa.filter(paraConferir).sort((x, y) => x.previsaoCancelamento.localeCompare(y.previsaoCancelamento) || porNome(x, y));
+    const demais = doEtapa.filter((a) => !paraConferir(a)).sort(porNome);
+    const titulo = (texto, n, classe = '') => `<h3 class="cob-sublista ${classe}">${texto} <span>${n}</span></h3>`;
+    listaEl.innerHTML = vencidos.length
+      ? titulo('⚠️ Previsão vencida: conferir o deferimento', vencidos.length, 'vencidos') +
+        vencidos.map(cardPedido).join('') +
+        (demais.length ? titulo('📅 Aguardando (A a Z)', demais.length) + demais.map(cardPedido).join('') : '')
+      : demais.map(cardPedido).join('');
+    return;
+  }
   if (doEtapa.length) {
     listaEl.innerHTML = doEtapa.map(cardAluno).join('');
     return;

@@ -603,6 +603,25 @@ body.cob-arrastando .cob-menu-item:not(.ativo) .cob-menu-btn { outline: 2px dash
 .cob-card-alerta { border-left-color: #dc2626; }
 .cob-alerta { font-size: 0.8rem; font-weight: 700; color: #991b1b; background: #fee2e2; border: 1px solid #fca5a5; border-radius: 8px; padding: 4px 8px; }
 .cob-previsao { font-size: 0.8rem; color: #155e75; background: #e0f2fe; border-radius: 8px; padding: 4px 8px; }
+/* Aguardando deferimento: cards menores, em ordem alfabética (vencidos primeiro) */
+.cob-lista.lista-mini { grid-template-columns: repeat(auto-fill, minmax(265px, 1fr)); gap: 8px; }
+.cob-sublista { grid-column: 1 / -1; margin: 6px 0 0; font-size: 0.82rem; font-weight: 700; color: var(--suave); display: flex; align-items: center; gap: 6px; }
+.cob-sublista:first-child { margin-top: 0; }
+.cob-sublista span { background: #e5e7eb; color: #374151; font-size: 0.72rem; padding: 0 7px; border-radius: 999px; }
+.cob-sublista.vencidos { color: #991b1b; }
+.cob-sublista.vencidos span { background: #fee2e2; color: #991b1b; }
+.cob-card.cob-mini { padding: 7px 9px; gap: 4px; }
+.cob-mini-linha { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
+.cob-mini-linha:first-child { align-items: flex-start; }
+.cob-lista .cob-mini h4 { font-size: 0.82rem; line-height: 1.2; margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.cob-mini-data { flex-shrink: 0; font: inherit; font-size: 0.72rem; font-weight: 700; color: #155e75; background: #e0f2fe; border: 0; border-radius: 6px; padding: 1px 6px; white-space: nowrap; }
+.cob-mini-data.vencida { color: #991b1b; background: #fee2e2; }
+.cob-mini-data.sem-data { color: #b45309; background: #fff4d6; border: 1px dashed #f5d27a; cursor: pointer; }
+.cob-mini-tags { display: flex; gap: 4px; flex-wrap: wrap; min-width: 0; white-space: nowrap; }
+.cob-mini-tags .cob-polo, .cob-mini-tags .cob-tipo { font-size: 0.68rem; padding: 0 6px; }
+.cob-mini-acoes { display: flex; gap: 4px; flex-shrink: 0; }
+.cob-mini-acoes .btn-mini { padding: 2px 7px; min-height: 0; font-size: 0.78rem; }
+.cob-mover.cob-mover-mini { width: 3.1em; padding: 2px 4px; }
 .aviso-perigo { background: #fee2e2; color: #7f1d1d; border: 1px solid #fca5a5; }
 .cob-conferir { margin: 0 0 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .cob-ajuda { display: block; font-size: 0.78rem; font-weight: 400; color: var(--suave); margin-top: 4px; }

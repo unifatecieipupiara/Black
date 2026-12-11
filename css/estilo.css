@@ -754,3 +754,10 @@ body.cob-arrastando .cob-menu-item:not(.ativo) .cob-menu-btn { outline: 2px dash
 .matriz-acoes .btn { justify-content: center; text-align: center; }
 .matriz-acoes .btn-primario { grid-column: 1 / -1; }
 @media (max-width: 560px) { .matriz-acoes { grid-template-columns: 1fr; } }
+
+/* Polos em lote */
+.polos-previa { display: flex; flex-direction: column; gap: 6px; max-height: 45vh; overflow: auto; border: 1px solid var(--borda); border-radius: 10px; padding: 8px 10px; }
+.polos-grupo summary { font-weight: 700; font-size: 0.88rem; cursor: pointer; }
+.polos-grupo ul { margin: 4px 0 6px; padding-left: 20px; font-size: 0.85rem; display: flex; flex-direction: column; gap: 2px; }
+.polos-tel { color: var(--suave); font-size: 0.78rem; }
+.placar-aviso .btn { margin-left: 6px; }

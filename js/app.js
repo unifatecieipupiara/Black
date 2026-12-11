@@ -1,7 +1,7 @@
-import { FIREBASE_CONFIG } from './config.js?v=202612111713';
-import { criarArmazenamento } from './armazenamento.js?v=202612111713';
-import { abrirDados, ChaveIncorreta, formatoDeChaveValido } from './cofre.js?v=202612111713';
-import Sortable from './vendor/sortable.esm.js?v=202612111713';
+import { FIREBASE_CONFIG } from './config.js?v=202612111718';
+import { criarArmazenamento } from './armazenamento.js?v=202612111718';
+import { abrirDados, ChaveIncorreta, formatoDeChaveValido } from './cofre.js?v=202612111718';
+import Sortable from './vendor/sortable.esm.js?v=202612111718';
 import {
   $,
   esc,
@@ -18,7 +18,7 @@ import {
   dataHora,
   primeiroNome,
   POLOS,
-} from './util.js?v=202612111713';
+} from './util.js?v=202612111718';
 
 // Dados da campanha: só existem depois do login (vêm criptografados — ver cofre.js).
 let POLO = {};
@@ -676,6 +676,7 @@ function renderLeads() {
   elEstado.hidden = true;
   elConteudo.hidden = false;
   $('#quadroMatriculas').hidden = false;
+  $('#btnPolosLote').hidden = !ehGestora();
   renderPlacar();
   renderQuadroLeads();
 }
@@ -832,7 +833,10 @@ function renderPlacar() {
       </div>`;
   };
   const avisos = [
-    semPolo.n && `⚠️ ${semPolo.n} ${semPolo.n === 1 ? 'matrícula sem polo (não entra' : 'matrículas sem polo (não entram'} na meta): edite o lead em Matriculado e informe o polo.`,
+    semPolo.n &&
+      `⚠️ ${semPolo.n} ${semPolo.n === 1 ? 'matrícula sem polo (não entra' : 'matrículas sem polo (não entram'} na meta): edite o lead em Matriculado e informe o polo.${
+        ehGestora() ? ' <button type="button" class="btn btn-mini" data-acao="polos-lote">📍 Informar polos em lote</button>' : ''
+      }`,
     total.semTipo && '⚠️ Matrículas sem tipo não entram no valor: edite o lead em Matriculado e marque Graduação ou Pós.',
   ].filter(Boolean);
 
@@ -906,6 +910,151 @@ async function salvarMetas(e) {
   } catch (err) {
     console.error(err);
     toast(`Erro ao salvar as metas: ${err.message || err}`, 'erro');
+  }
+}
+
+// ---------- polos em lote (só a gestora): cola uma lista e informa o polo dos matriculados
+
+const PALAVRAS_FRACAS = new Set(['de', 'da', 'do', 'das', 'dos', 'e']);
+const tokensNome = (t) => normalizar(t).split(/[^a-z]+/).filter((x) => x.length > 1 && !PALAVRAS_FRACAS.has(x));
+const RE_TELEFONE = /(?:\+?55[\s.-]*)?\(?\d{2}\)?[\s.-]*9?[\s.-]*\d{4}[\s.-]*\d{4}/;
+const fimTelefone = (t) => digitos(t).slice(-8);
+
+// Polo citado no texto (ou null).
+function poloNoTexto(t) {
+  const n = normalizar(t);
+  if (/\bipupiara\b/.test(n)) return 'ipupiara';
+  if (/\bbarra\b/.test(n)) return 'barra-do-mendes'; // "Mendes" sozinho pode ser sobrenome
+  return null;
+}
+// Tira do texto o polo e palavras que não são do nome do aluno.
+const limparPolo = (t) =>
+  normalizar(t)
+    .replace(/\bbarra\s+do\s+mendes\b|\bbarra\b|\bipupiara\b|\bpolo\b|\bunifatecie\b|\bbahia\b|\bba\b/g, ' ')
+    .replace(/[^a-z\s]/g, ' ')
+    .trim();
+
+// Uma linha da lista → itens { texto, polo }. Linha só com o polo vale para as linhas de baixo.
+function lerListaPolos(texto) {
+  const itens = [];
+  let poloAtual = null;
+  for (const bruta of String(texto).split(/\r?\n/)) {
+    const linha = bruta.trim();
+    if (!linha) continue;
+    let partes = [linha];
+    let poloDaLinha = poloNoTexto(linha);
+    // "Ipupiara: Ana, Bia e Caio"
+    const doisPontos = linha.indexOf(':');
+    if (doisPontos > 0 && poloNoTexto(linha.slice(0, doisPontos)) && !limparPolo(linha.slice(0, doisPontos))) {
+      poloDaLinha = poloNoTexto(linha.slice(0, doisPontos));
+      partes = linha.slice(doisPontos + 1).split(/[,;]|\s+e\s+/);
+      if (!partes.some((x) => x.trim())) {
+        poloAtual = poloDaLinha;
+        continue;
+      }
+    }
+    for (const parte of partes.map((x) => x.trim()).filter(Boolean)) {
+      const telefone = parte.match(RE_TELEFONE)?.[0] || '';
+      const nome = limparPolo(parte.replace(RE_TELEFONE, ' '));
+      if (!nome && !telefone) {
+        if (poloDaLinha) poloAtual = poloDaLinha; // cabeçalho: "Polo Ipupiara"
+        continue;
+      }
+      itens.push({ texto: parte, telefone, nome, polo: poloNoTexto(parte) || poloDaLinha || poloAtual });
+    }
+  }
+  return itens;
+}
+
+// Acha o lead matriculado de cada item: pelo WhatsApp, senão pelo nome.
+function acharLeadDaLista(item, matriculados) {
+  if (item.telefone) {
+    const achados = matriculados.filter((l) => fimTelefone(l.telefone) === fimTelefone(item.telefone));
+    if (achados.length) return achados;
+  }
+  const doItem = tokensNome(item.nome);
+  if (!doItem.length) return [];
+  const exatos = matriculados.filter((l) => l.nome && normalizar(l.nome).trim() === doItem.join(' '));
+  if (exatos.length) return exatos;
+  const contem = (a, b) => a.length && a.every((t) => b.includes(t));
+  const candidatos = matriculados.filter((l) => {
+    const doLead = tokensNome(l.nome);
+    return contem(doLead, doItem) || contem(doItem, doLead);
+  });
+  if (candidatos.length < 2) return candidatos;
+  // Mais de um: fica com o nome mais completo, se só um for o mais completo.
+  const maior = Math.max(...candidatos.map((l) => tokensNome(l.nome).filter((t) => doItem.includes(t)).length));
+  return candidatos.filter((l) => tokensNome(l.nome).filter((t) => doItem.includes(t)).length === maior);
+}
+
+let previaPolos = [];
+function conferirPolos() {
+  const matriculados = estado.leads.filter((l) => statusDe(l) === 'matriculado');
+  const itens = lerListaPolos($('#polosTexto').value);
+  const porLead = new Map();
+  const linhas = itens.map((item) => {
+    if (!item.polo) return { item, situacao: 'sem-polo' };
+    const achados = acharLeadDaLista(item, matriculados);
+    if (!achados.length) return { item, situacao: 'nao-achado' };
+    if (achados.length > 1) return { item, situacao: 'varios', achados };
+    const lead = achados[0];
+    if (porLead.has(lead.id) && porLead.get(lead.id) !== item.polo) return { item, lead, situacao: 'conflito' };
+    porLead.set(lead.id, item.polo);
+    return { item, lead, situacao: lead.polo === item.polo ? 'ja-certo' : 'salvar' };
+  });
+  // Mesmo aluno em duas linhas com polos diferentes: não salva nenhuma das duas.
+  for (const l of linhas) if (l.situacao === 'conflito') for (const o of linhas) if (o.lead?.id === l.lead.id) o.situacao = 'conflito';
+  previaPolos = linhas.filter((l) => l.situacao === 'salvar');
+
+  const nomePolo = (id) => poloPorId[id]?.curto || '—';
+  const quem = (l) => `${esc(l.nome || l.telefone)}${l.nome ? ` <span class="polos-tel">${esc(l.telefone)}</span>` : ''}`;
+  const grupo = (titulo, lista, linha) =>
+    lista.length ? `<details class="polos-grupo" ${titulo.startsWith('✅') || titulo.startsWith('⚠️') ? 'open' : ''}><summary>${titulo} (${lista.length})</summary><ul>${lista.map(linha).join('')}</ul></details>` : '';
+  const por = (sit) => linhas.filter((l) => l.situacao === sit);
+  const naLista = new Set(linhas.map((l) => l.lead?.id).filter(Boolean));
+  const faltando = matriculados.filter((l) => !poloDoLead(l) && !naLista.has(l.id));
+  $('#polosPrevia').innerHTML =
+    (linhas.length ? '' : '<p class="pequeno">Nenhum aluno encontrado no texto.</p>') +
+    grupo('✅ Vai salvar', por('salvar'), (l) => `<li>${quem(l.lead)} → <strong>📍 ${esc(nomePolo(l.item.polo))}</strong>${l.lead.polo ? ` <span class="pequeno">(estava ${esc(nomePolo(l.lead.polo))})</span>` : ''}</li>`) +
+    grupo('⚠️ Não encontrado entre os matriculados', por('nao-achado'), (l) => `<li>${esc(l.item.texto)}</li>`) +
+    grupo('⚠️ Mais de um lead parecido (edite um por um)', por('varios'), (l) => `<li>${esc(l.item.texto)} → ${l.achados.map(quem).join(' · ')}</li>`) +
+    grupo('⚠️ Linha sem polo', por('sem-polo'), (l) => `<li>${esc(l.item.texto)}</li>`) +
+    grupo('⚠️ Mesmo aluno com polos diferentes', por('conflito'), (l) => `<li>${esc(l.item.texto)}</li>`) +
+    grupo('✔️ Já estava com esse polo', por('ja-certo'), (l) => `<li>${quem(l.lead)} → 📍 ${esc(nomePolo(l.item.polo))}</li>`) +
+    grupo('ℹ️ Matriculados ainda sem polo (não estão na lista)', faltando, (l) => `<li>${quem(l)} <span class="pequeno">· ${esc(dataCurta(quandoMatricula(l)))}</span></li>`);
+  $('#polosPrevia').hidden = false;
+  const botao = $('#polosAplicar');
+  botao.disabled = !previaPolos.length;
+  botao.textContent = previaPolos.length ? `Salvar ${previaPolos.length} ${previaPolos.length === 1 ? 'polo' : 'polos'}` : 'Salvar polos';
+}
+
+function abrirPolos() {
+  previaPolos = [];
+  $('#polosTexto').value = '';
+  $('#polosPrevia').hidden = true;
+  $('#polosAplicar').disabled = true;
+  $('#polosAplicar').textContent = 'Salvar polos';
+  $('#dlgPolos').showModal();
+  $('#polosTexto').focus();
+}
+
+async function aplicarPolos() {
+  const lista = previaPolos;
+  if (!lista.length) return;
+  $('#polosAplicar').disabled = true;
+  let feitos = 0;
+  try {
+    // Grava só o polo: a data e o autor da matrícula (e a última atualização) não mudam.
+    for (const l of lista) {
+      await estado.store.definirPolo(l.lead.id, l.item.polo);
+      feitos += 1;
+    }
+    $('#dlgPolos').close();
+    toast(`Polo informado em ${feitos} ${feitos === 1 ? 'matrícula' : 'matrículas'}`);
+  } catch (err) {
+    console.error(err);
+    toast(`Salvos ${feitos} de ${lista.length}. Erro: ${err.message || err}`, 'erro');
+    conferirPolos();
   }
 }
 
@@ -1424,6 +1573,12 @@ async function executarAcao(acao, el) {
     }
     case 'editar-nome':
       return editarMeuNome();
+    case 'polos-lote':
+      return ehGestora() && abrirPolos();
+    case 'polos-conferir':
+      return conferirPolos();
+    case 'polos-aplicar':
+      return aplicarPolos();
     case 'editar-metas':
       return ehGestora() && abrirMetas();
     case 'mes-anterior':
@@ -1469,6 +1624,11 @@ $('#buscaLead').addEventListener('input', (e) => {
 
 $('#formLead').addEventListener('submit', salvarLead);
 $('#formMetas').addEventListener('submit', salvarMetas);
+// Mudou a lista de polos: precisa conferir de novo antes de salvar.
+$('#polosTexto').addEventListener('input', () => {
+  previaPolos = [];
+  $('#polosAplicar').disabled = true;
+});
 $('#formMetas').addEventListener('change', (e) => {
   if (e.target.id === 'metaPropria') $('#campoMetaMes').hidden = !e.target.checked;
 });

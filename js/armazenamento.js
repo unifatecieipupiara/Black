@@ -142,6 +142,11 @@ async function criarFirebase(config) {
       return F.deleteDoc(F.doc(colecao, id));
     },
 
+    // Só o polo da matrícula (informado em lote): não muda a data nem o autor.
+    definirPolo(id, polo) {
+      return F.updateDoc(F.doc(colecao, id), { polo });
+    },
+
     // Troca só o nome de "Criado por"/"Atualizado por" (a data de atualização não muda).
     corrigirAutor(id, campos) {
       return F.updateDoc(F.doc(colecao, id), campos);
@@ -257,6 +262,9 @@ function criarDemo() {
     },
     async excluir(id) {
       gravar(lerLeads().filter((l) => l.id !== id));
+    },
+    async definirPolo(id, polo) {
+      gravar(lerLeads().map((l) => (l.id === id ? { ...l, polo } : l)));
     },
     async corrigirAutor(id, campos) {
       gravar(lerLeads().map((l) => (l.id === id ? { ...l, ...campos } : l)));

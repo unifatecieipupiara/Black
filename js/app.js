@@ -1,7 +1,7 @@
-import { FIREBASE_CONFIG } from './config.js?v=202612111718';
-import { criarArmazenamento } from './armazenamento.js?v=202612111718';
-import { abrirDados, ChaveIncorreta, formatoDeChaveValido } from './cofre.js?v=202612111718';
-import Sortable from './vendor/sortable.esm.js?v=202612111718';
+import { FIREBASE_CONFIG } from './config.js?v=202612111725';
+import { criarArmazenamento } from './armazenamento.js?v=202612111725';
+import { abrirDados, ChaveIncorreta, formatoDeChaveValido } from './cofre.js?v=202612111725';
+import Sortable from './vendor/sortable.esm.js?v=202612111725';
 import {
   $,
   esc,
@@ -18,7 +18,7 @@ import {
   dataHora,
   primeiroNome,
   POLOS,
-} from './util.js?v=202612111718';
+} from './util.js?v=202612111725';
 
 // Dados da campanha: só existem depois do login (vêm criptografados — ver cofre.js).
 let POLO = {};
@@ -1038,24 +1038,74 @@ function abrirPolos() {
   $('#polosTexto').focus();
 }
 
+// Campos e valores que as regras do Firestore aceitam num lead (firestore.rules → leadValido).
+// Serve para explicar por que o Firebase recusou salvar um lead.
+const CAMPOS_LEAD = ['nome', 'telefone', 'status', 'obs', 'matriculas', 'matriculasTipos', 'matriculadoEm', 'matriculadoPor', 'polo', 'criadoEm', 'criadoPor', 'atualizadoEm', 'atualizadoPor'];
+const STATUS_REGRAS = ['contatar', 'andamento', 'sem_retorno', 'matriculado', 'perdido'];
+function problemasDoLead(l) {
+  const p = [];
+  const extras = Object.keys(l).filter((k) => k !== 'id' && !CAMPOS_LEAD.includes(k));
+  if (extras.length) p.push(`campo que as regras não aceitam: ${extras.join(', ')}`);
+  if (typeof l.telefone !== 'string' || !l.telefone.length || l.telefone.length > 40) p.push('WhatsApp vazio ou inválido');
+  if (!STATUS_REGRAS.includes(l.status)) p.push(`status "${l.status ?? 'vazio'}"`);
+  if ('nome' in l && (typeof l.nome !== 'string' || l.nome.length > 200)) p.push('nome inválido');
+  if ('matriculas' in l && !(Number.isInteger(l.matriculas) && l.matriculas >= 0 && l.matriculas <= 20)) p.push(`quantidade de matrículas "${l.matriculas}"`);
+  if ('matriculasTipos' in l && !(Array.isArray(l.matriculasTipos) && l.matriculasTipos.length <= 20)) p.push('tipos de matrícula inválidos');
+  if ('matriculadoPor' in l && !(typeof l.matriculadoPor === 'string' && l.matriculadoPor.length <= 128)) p.push('autor da matrícula inválido');
+  if ('obs' in l && !(typeof l.obs === 'string' && l.obs.length <= 2000)) p.push('observação inválida');
+  return p;
+}
+
 async function aplicarPolos() {
   const lista = previaPolos;
   if (!lista.length) return;
-  $('#polosAplicar').disabled = true;
+  const botao = $('#polosAplicar');
+  botao.disabled = true;
   let feitos = 0;
-  try {
-    // Grava só o polo: a data e o autor da matrícula (e a última atualização) não mudam.
-    for (const l of lista) {
+  const falhas = [];
+  // Grava só o polo: a data e o autor da matrícula (e a última atualização) não mudam.
+  // Um lead que falha não impede os outros.
+  for (const [i, l] of lista.entries()) {
+    botao.textContent = `Salvando ${i + 1} de ${lista.length}…`;
+    try {
       await estado.store.definirPolo(l.lead.id, l.item.polo);
       feitos += 1;
+    } catch (err) {
+      console.error('Polo de', l.lead.nome || l.lead.telefone, err);
+      falhas.push({ ...l, err });
     }
+  }
+  if (!falhas.length) {
     $('#dlgPolos').close();
     toast(`Polo informado em ${feitos} ${feitos === 1 ? 'matrícula' : 'matrículas'}`);
-  } catch (err) {
-    console.error(err);
-    toast(`Salvos ${feitos} de ${lista.length}. Erro: ${err.message || err}`, 'erro');
-    conferirPolos();
+    return;
   }
+  // Mostra o motivo de cada falha e deixa tentar de novo só as que falharam.
+  previaPolos = falhas.map(({ err, ...l }) => l);
+  const motivo = (f) => {
+    if (f.err.code !== 'permission-denied') return esc(f.err.message || String(f.err));
+    const problemas = problemasDoLead(f.lead);
+    return problemas.length ? `o lead tem dado fora das regras: ${esc(problemas.join('; '))}` : 'o Firebase recusou o polo (regras)';
+  };
+  const peloPolo = falhas.filter((f) => f.err.code === 'permission-denied' && !problemasDoLead(f.lead).length);
+  $('#polosPrevia').innerHTML = `
+    <p class="polos-resultado">${feitos ? `✅ Polo salvo em ${feitos} ${feitos === 1 ? 'matrícula' : 'matrículas'}. ` : ''}❌ ${falhas.length} não ${falhas.length === 1 ? 'foi salva' : 'foram salvas'}:</p>
+    <ul class="polos-falhas">${falhas.map((f) => `<li><strong>${esc(f.lead.nome || f.lead.telefone)}</strong> → ${motivo(f)}</li>`).join('')}</ul>
+    ${
+      peloPolo.length
+        ? `<div class="polos-regras">
+            <p><strong>O Firebase não aceitou o campo "polo".</strong> As regras publicadas ainda não têm o polo nos leads. Em Firebase → Firestore Database → <strong>Regras</strong>, dentro de <code>function leadValido()</code>:</p>
+            <p>1. A lista de campos precisa terminar a primeira linha com <code>'matriculadoPor', 'polo',</code></p>
+            <pre>          'nome', 'telefone', 'status', 'obs', 'matriculas', 'matriculasTipos', 'matriculadoEm', 'matriculadoPor', 'polo',</pre>
+            <p>2. E, logo abaixo da linha do <code>matriculadoPor</code>, esta linha:</p>
+            <pre>        && (!('polo' in d) || d.polo in ['ipupiara', 'barra-do-mendes'])</pre>
+            <p>Depois de publicar, espere 1 minuto e clique em “Tentar de novo”.</p>
+          </div>`
+        : ''
+    }`;
+  $('#polosPrevia').hidden = false;
+  botao.disabled = false;
+  botao.textContent = `Tentar de novo (${falhas.length})`;
 }
 
 // ---------- funil

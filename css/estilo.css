@@ -641,22 +641,13 @@ body.cob-arrastando .cob-menu-item:not(.ativo) .cob-menu-btn { outline: 2px dash
 .placar-topo { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; max-width: 520px; }
 .placar-topo strong { font-size: 1rem; text-align: center; }
 @media (max-width: 560px) { .placar-topo strong { font-size: 0.9rem; } }
-.placar-lista { display: flex; flex-wrap: wrap; gap: 8px; }
-.placar-item { display: flex; align-items: center; gap: 10px; background: #f7f8fa; border-radius: 10px; padding: 6px 12px; }
-.placar-nome { font-weight: 600; font-size: 0.9rem; }
-.placar-n { font-weight: 800; font-size: 1.1rem; color: #166534; }
-.placar-total { background: var(--preto); color: #fff; }
-.placar-total .placar-n { color: var(--amarelo); }
-.placar-nome { display: flex; flex-direction: column; }
 .placar-tipos { font-size: 0.72rem; font-weight: 600; color: var(--suave); }
-.placar-total .placar-tipos { color: #d1d5db; }
-.placar-valor { font-size: 0.85rem; font-weight: 800; color: #0f5132; background: #dcfce7; border-radius: 8px; padding: 2px 8px; white-space: nowrap; }
-.placar-total .placar-valor { color: var(--preto); background: var(--amarelo); }
 .placar-aviso { color: #92400e; margin: 0; }
 
 /* Quadro "Matrículas e metas" (abaixo dos links de matrícula) */
 .quadro-matriculas .placar { margin-bottom: 18px; }
-.placar-grade { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 14px; }
+.placar-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.quadro-matriculas .placar-topo { max-width: none; grid-template-columns: auto auto auto; justify-content: center; gap: 18px; }
 @media (max-width: 760px) { .placar-grade { grid-template-columns: 1fr; } }
 .placar-bloco { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .placar-subtitulo { margin: 0; font-size: 0.9rem; display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #3b414a; }
@@ -672,6 +663,28 @@ body.cob-arrastando .cob-menu-item:not(.ativo) .cob-menu-btn { outline: 2px dash
 .meta-barra.meta-batida span { background: #16a34a; }
 .meta-info { margin: 0; font-size: 0.78rem; color: var(--suave); }
 .meta-origem { margin: 0; color: var(--suave); }
+.meta-tipo { display: flex; flex-direction: column; gap: 3px; }
+.meta-tipo + .meta-tipo { border-top: 1px dashed var(--borda); padding-top: 6px; }
+.meta-tipo-linha { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 0.84rem; font-weight: 600; color: #3b414a; }
+.meta-tipo-num { font-weight: 800; color: #166534; white-space: nowrap; }
+.meta-tipo-num small { font-size: 0.76rem; color: var(--suave); font-weight: 700; }
+/* Colaboradores no mesmo cartão dos polos */
+.meta-polo.colab-item { border-left-color: #64748b; }
+.meta-polo.colab-primeiro { border-left-color: var(--amarelo); }
+.meta-barra.colab-barra span { background: #64748b; }
+.colab-primeiro .meta-barra.colab-barra span { background: var(--amarelo); }
+.meta-polo.colab-total { background: var(--preto); color: #fff; border-left-color: var(--amarelo); }
+.colab-total .meta-num { color: var(--amarelo); }
+.colab-total .placar-tipos, .colab-total .meta-info { color: #d1d5db; }
+.colab-total .meta-info strong { color: var(--amarelo); }
+/* Diálogo de metas */
+.metas-form { display: flex; flex-direction: column; gap: 10px; }
+.metas-tabela { display: grid; grid-template-columns: minmax(0, 1fr) 96px 96px; gap: 6px 8px; align-items: center; }
+.metas-col { font-size: 0.78rem; font-weight: 700; color: var(--suave); text-align: center; }
+.metas-polo { font-weight: 600; font-size: 0.9rem; }
+.form .metas-tabela input { width: 100%; text-align: center; }
+.form .metas-check { flex-direction: row; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; }
+.form .metas-check input { width: auto; margin: 0; }
 .lead-tipos { font-size: 0.78rem; font-weight: 600; color: #166534; }
 .tipos-matricula { border: 1px solid var(--borda); border-radius: 10px; padding: 8px 10px 10px; margin: 0; display: flex; flex-direction: column; gap: 6px; }
 .tipos-matricula legend { font-size: 0.85rem; font-weight: 600; color: #3b414a; padding: 0 4px; }

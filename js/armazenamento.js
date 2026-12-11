@@ -157,17 +157,21 @@ async function criarFirebase(config) {
       );
     },
 
-    // Metas de matrícula por polo (config/metas → "porMes": { 'AAAA-MM': { polo: quantidade } }).
+    // Metas de matrícula por polo (config/metas): { padrao, meses: { 'AAAA-MM': … } }, cada uma
+    // com { polo: { graduacao, pos } }. Sem documento salvo, o painel usa as metas dos dados da campanha.
     ouvirMetas(aoReceber) {
       return F.onSnapshot(
         F.doc(db, 'config', 'metas'),
-        (snap) => aoReceber((snap.exists() && snap.data().porMes) || {}),
+        (snap) => {
+          const d = snap.exists() ? snap.data() : null;
+          aoReceber(d?.padrao ? { padrao: d.padrao, meses: d.meses || {} } : null);
+        },
         (err) => console.warn('Metas:', err.code || err.message),
       );
     },
 
-    salvarMetas(mes, valores) {
-      return F.setDoc(F.doc(db, 'config', 'metas'), { porMes: { [mes]: valores }, atualizadoEm: F.serverTimestamp(), atualizadoPor: quem() }, { merge: true });
+    salvarMetas({ padrao, meses }) {
+      return F.setDoc(F.doc(db, 'config', 'metas'), { padrao, meses, atualizadoEm: F.serverTimestamp(), atualizadoPor: quem() });
     },
 
     // Chave que abre os dados da campanha (config/acesso → campo "chave").
@@ -262,13 +266,13 @@ function criarDemo() {
       return () => {};
     },
     ouvirMetas(aoReceber) {
-      const ouvir = () => aoReceber(ler('bf-metas-demo', {}));
+      const ouvir = () => aoReceber(ler('bf-metas-demo-2', null));
       ouvintesMetas.add(ouvir);
       setTimeout(ouvir);
       return () => ouvintesMetas.delete(ouvir);
     },
-    async salvarMetas(mes, valores) {
-      localStorage.setItem('bf-metas-demo', JSON.stringify({ ...ler('bf-metas-demo', {}), [mes]: valores }));
+    async salvarMetas(metas) {
+      localStorage.setItem('bf-metas-demo-2', JSON.stringify(metas));
       ouvintesMetas.forEach((fn) => fn());
     },
     async lerChave() {

@@ -1,7 +1,7 @@
-import { FIREBASE_CONFIG } from './config.js?v=202612111657';
-import { criarArmazenamento } from './armazenamento.js?v=202612111657';
-import { abrirDados, ChaveIncorreta, formatoDeChaveValido } from './cofre.js?v=202612111657';
-import Sortable from './vendor/sortable.esm.js?v=202612111657';
+import { FIREBASE_CONFIG } from './config.js?v=202612111713';
+import { criarArmazenamento } from './armazenamento.js?v=202612111713';
+import { abrirDados, ChaveIncorreta, formatoDeChaveValido } from './cofre.js?v=202612111713';
+import Sortable from './vendor/sortable.esm.js?v=202612111713';
 import {
   $,
   esc,
@@ -18,7 +18,7 @@ import {
   dataHora,
   primeiroNome,
   POLOS,
-} from './util.js?v=202612111657';
+} from './util.js?v=202612111713';
 
 // Dados da campanha: só existem depois do login (vêm criptografados — ver cofre.js).
 let POLO = {};
@@ -36,6 +36,7 @@ let LINKS_UTEIS = [];
 let matrizesDisponiveis = new Set();
 let matrizAberta = null; // { curso, url, nomeArquivo }
 let VALOR_MATRICULA = null; // { graduacao: 50, pos: 30 }: valor pago ao colaborador por matrícula
+let METAS_INICIAIS = null; // metas dos dados da campanha (valem até a gestora salvar outras no painel)
 
 // ---------------------------------------------------------------- base
 
@@ -67,6 +68,7 @@ function aplicarDados(d) {
   cursoPorId = Object.fromEntries(cursos.map((c) => [c.id, c]));
   LINKS_UTEIS = Array.isArray(d.LINKS_UTEIS) ? d.LINKS_UTEIS.filter((l) => l && l.url) : [];
   VALOR_MATRICULA = d.VALOR_MATRICULA || null;
+  METAS_INICIAIS = d.METAS || null;
 }
 
 // ---------------------------------------------------------------- valores
@@ -120,7 +122,7 @@ const estado = {
   perfis: {},
   perfisCarregados: false,
   mesPlacar: { ano: new Date().getFullYear(), mes: new Date().getMonth() },
-  metas: {}, // metas de matrícula por polo: { 'AAAA-MM': { ipupiara: 30, 'barra-do-mendes': 20 } }
+  metasSalvas: null, // metas salvas pela gestora (config/metas); sem elas, valem as METAS dos dados
   buscaLead: '',
   editandoId: null,
   registrandoMatricula: false,
@@ -703,19 +705,21 @@ function tiposDoLead(l) {
 const poloPorId = Object.fromEntries(POLOS.map((p) => [p.id, p]));
 const poloDoLead = (l) => poloPorId[l?.polo] || null;
 
-// Metas por polo: valem para o mês em que foram definidas e seguem nos meses seguintes até mudarem.
+// Metas por polo, separadas em Graduação e Pós:
+// { padrao: { polo: { graduacao, pos } }, meses: { 'AAAA-MM': { polo: { graduacao, pos } } } }.
+// "padrao" vale para todos os meses; um mês em "meses" tem meta própria.
 const chaveMes = (ano, mes) => `${ano}-${String(mes + 1).padStart(2, '0')}`;
-const nomeMes = (chave) => {
-  const [a, m] = String(chave).split('-').map(Number);
-  return `${MESES[m - 1] || ''}/${a}`;
-};
+const qtdMeta = (v) => Math.min(9999, Math.max(0, Math.round(Number(v) || 0)));
+const metaPolos = (m) => Object.fromEntries(POLOS.map((p) => [p.id, { graduacao: qtdMeta(m?.[p.id]?.graduacao), pos: qtdMeta(m?.[p.id]?.pos) }]));
+function metasAtuais() {
+  const base = estado.metasSalvas?.padrao ? estado.metasSalvas : METAS_INICIAIS || {};
+  const meses = Object.fromEntries(Object.entries(base.meses || {}).filter(([k]) => /^\d{4}-\d{2}$/.test(k)).map(([k, v]) => [k, metaPolos(v)]));
+  return { padrao: metaPolos(base.padrao), meses };
+}
 function metaDoMes(ano, mes) {
-  const alvo = chaveMes(ano, mes);
-  const de = Object.keys(estado.metas || {})
-    .filter((k) => /^\d{4}-\d{2}$/.test(k) && k <= alvo)
-    .sort()
-    .pop();
-  return { valores: de ? estado.metas[de] || {} : {}, de: de || null, herdada: Boolean(de) && de !== alvo };
+  const { padrao, meses } = metasAtuais();
+  const propria = meses[chaveMes(ano, mes)];
+  return { valores: propria || padrao, propria: Boolean(propria) };
 }
 
 const valorMatriculas = (c) => (VALOR_MATRICULA ? c.grad * (Number(VALOR_MATRICULA.graduacao) || 0) + c.pos * (Number(VALOR_MATRICULA.pos) || 0) : null);
@@ -770,43 +774,61 @@ function renderPlacar() {
   const meusNomes = new Set([u?.nome, ...(u?.apelidos || [])].filter(Boolean));
   const daGestora = (item) => ehGestora() && (item.uid ? item.uid === u?.uid : meusNomes.has(item.nome));
   const veValor = (item) => VALOR_MATRICULA && !daGestora(item) && (ehGestora() || (item.uid && item.uid === u?.uid));
-  const dica = () => `🎓 ${reais(Number(VALOR_MATRICULA.graduacao) || 0)} por Graduação · 📚 ${reais(Number(VALOR_MATRICULA.pos) || 0)} por Pós`;
-  const valor = (c) => `<span class="placar-valor" title="${dica()}">${reais(valorMatriculas(c))}</span>`;
   // Total a pagar: soma só os colaboradores (sem as matrículas da gestora).
   const aPagar = VALOR_MATRICULA ? ranking.filter((item) => !daGestora(item)).reduce((soma, item) => soma + valorMatriculas(item), 0) : 0;
-  const linha = (item, i) => `
-    <div class="placar-item">
-      <span class="placar-nome">${i === 0 ? '🥇 ' : ''}${esc(item.nome)}<span class="placar-tipos">${esc(resumoTipos(item))}</span></span>
-      ${veValor(item) ? valor(item) : ''}
-      <span class="placar-n">${item.n}</span>
-    </div>`;
-  const colaboradores = ranking.length
-    ? `<div class="placar-lista">
-        ${ranking.map(linha).join('')}
-        <div class="placar-item placar-total">
-          <span class="placar-nome">Total<span class="placar-tipos">${esc(resumoTipos(total))}</span></span>
-          ${VALOR_MATRICULA && ehGestora() ? `<span class="placar-valor" title="Soma dos colaboradores (suas matrículas não entram) · ${dica()}">A pagar ${reais(aPagar)}</span>` : ''}
-          <span class="placar-n">${total.n}</span>
+  const barra = (pct, rotulo, extra = '') =>
+    `<div class="meta-barra${extra}" role="progressbar" aria-label="${esc(rotulo)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100, pct)}"><span style="width:${Math.min(100, pct)}%"></span></div>`;
+
+  // Colaboradores: mesmo cartão dos polos; a barra é a parte de cada um nas matrículas do mês.
+  const blocoColab = (item, i) => {
+    const pct = total.n ? Math.round((item.n / total.n) * 100) : 0;
+    const info = [veValor(item) && `💰 <strong>${reais(valorMatriculas(item))}</strong> a receber`, `${pct}% das matrículas do mês`].filter(Boolean).join(' · ');
+    return `
+      <div class="meta-polo colab-item${i === 0 ? ' colab-primeiro' : ''}">
+        <div class="meta-linha">
+          <span class="meta-nome">${i === 0 ? '🥇 ' : ''}${esc(item.nome)}<span class="placar-tipos">${esc(resumoTipos(item))}</span></span>
+          <span class="meta-num">${item.n}</span>
         </div>
-      </div>`
+        ${barra(pct, `Parte de ${item.nome} nas matrículas do mês`, ' colab-barra')}
+        <p class="meta-info">${info}</p>
+      </div>`;
+  };
+  const blocoTotal = () => `
+      <div class="meta-polo colab-total">
+        <div class="meta-linha">
+          <span class="meta-nome">Total do mês<span class="placar-tipos">${esc(resumoTipos(total))}</span></span>
+          <span class="meta-num">${total.n}</span>
+        </div>
+        ${VALOR_MATRICULA && ehGestora() ? `<p class="meta-info">💰 A pagar <strong>${reais(aPagar)}</strong> (soma dos colaboradores; suas matrículas não entram)</p>` : ''}
+      </div>`;
+  const colaboradores = ranking.length
+    ? `<div class="metas-lista">${ranking.map(blocoColab).join('')}${blocoTotal()}</div>`
     : '<p class="pequeno">Nenhuma matrícula registrada neste mês ainda.</p>';
 
+  // Polos: meta de Graduação e de Pós, cada uma com a sua barra.
   const meta = metaDoMes(ano, mes);
+  const linhaMeta = (rotulo, feito, alvo, polo) => {
+    if (!alvo) return `<div class="meta-tipo"><div class="meta-tipo-linha"><span>${rotulo}</span><span class="meta-tipo-num">${feito}<small> · sem meta</small></span></div></div>`;
+    const pct = Math.round((feito / alvo) * 100);
+    return `
+        <div class="meta-tipo">
+          <div class="meta-tipo-linha"><span>${rotulo}</span><span class="meta-tipo-num">${feito}<small> / ${alvo}</small></span></div>
+          ${barra(pct, `${rotulo} – meta do polo ${polo}`, feito >= alvo ? ' meta-batida' : '')}
+          <p class="meta-info">${feito >= alvo ? `🎉 Meta batida! (${pct}%)` : `${pct}% · faltam <strong>${alvo - feito}</strong>`}</p>
+        </div>`;
+  };
   const blocoPolo = (p) => {
     const c = porPolo[p.id];
-    const alvo = Math.max(0, Math.round(Number(meta.valores[p.id]) || 0));
-    const pct = alvo ? Math.round((c.n / alvo) * 100) : 0;
-    const andamento = !alvo
-      ? '<p class="meta-info">Meta não definida</p>'
-      : `<div class="meta-barra${c.n >= alvo ? ' meta-batida' : ''}" role="progressbar" aria-label="Meta do polo ${esc(p.curto)}" aria-valuemin="0" aria-valuemax="${alvo}" aria-valuenow="${Math.min(c.n, alvo)}"><span style="width:${Math.min(100, pct)}%"></span></div>
-         <p class="meta-info">${c.n >= alvo ? `🎉 Meta batida! (${pct}%)` : `${pct}% · faltam <strong>${alvo - c.n}</strong>`}</p>`;
+    const m = meta.valores[p.id];
+    const alvo = m.graduacao + m.pos;
     return `
       <div class="meta-polo polo-${esc(p.id)}">
         <div class="meta-linha">
-          <span class="meta-nome">📍 ${esc(p.curto)}${c.n ? `<span class="placar-tipos">${esc(resumoTipos(c))}</span>` : ''}</span>
+          <span class="meta-nome">📍 ${esc(p.curto)}${c.semTipo ? `<span class="placar-tipos">⚠️ ${c.semTipo} sem tipo</span>` : ''}</span>
           <span class="meta-num">${c.n}${alvo ? `<small> / ${alvo}</small>` : ''}</span>
         </div>
-        ${andamento}
+        ${linhaMeta('🎓 Graduação', c.grad, m.graduacao, p.curto)}
+        ${linhaMeta('📚 Pós', c.pos, m.pos, p.curto)}
       </div>`;
   };
   const avisos = [
@@ -830,35 +852,57 @@ function renderPlacar() {
           ${ehGestora() ? '<button type="button" class="btn btn-mini" data-acao="editar-metas">✏️ Metas</button>' : ''}
         </h3>
         <div class="metas-lista">${POLOS.map(blocoPolo).join('')}</div>
-        ${meta.herdada ? `<p class="pequeno meta-origem">Meta definida em ${esc(nomeMes(meta.de))} (vale até ser alterada).</p>` : ''}
+        <p class="pequeno meta-origem">${meta.propria ? `Meta própria de ${MESES[mes]}/${ano}.` : 'Meta padrão (vale para todos os meses).'}</p>
       </div>
     </div>
     ${avisos.map((a) => `<p class="pequeno placar-aviso">${a}</p>`).join('')}`;
 }
 
-// Metas do mês escolhido no quadro (só a gestora edita).
+// Metas (só a gestora edita): a padrão, de todos os meses, e a do mês escolhido no quadro, se for diferente.
+function tabelaMetas(prefixo, valores) {
+  return `
+    <div class="metas-tabela">
+      <span></span><span class="metas-col">🎓 Graduação</span><span class="metas-col">📚 Pós</span>
+      ${POLOS.map(
+        (p) => `
+        <span class="metas-polo">📍 ${esc(p.curto)}</span>
+        <input name="${prefixo}-${esc(p.id)}-graduacao" type="number" inputmode="numeric" min="0" max="9999" step="1" value="${valores[p.id].graduacao}" aria-label="${esc(p.curto)}: meta de Graduação">
+        <input name="${prefixo}-${esc(p.id)}-pos" type="number" inputmode="numeric" min="0" max="9999" step="1" value="${valores[p.id].pos}" aria-label="${esc(p.curto)}: meta de Pós">`,
+      ).join('')}
+    </div>`;
+}
+
 function abrirMetas() {
   const { ano, mes } = estado.mesPlacar;
-  const { valores } = metaDoMes(ano, mes);
-  $('#dlgMetasTitulo').textContent = `Metas de ${MESES[mes]}/${ano}`;
-  $('#listaMetas').innerHTML = POLOS.map(
-    (p) => `<label>📍 Polo ${esc(p.curto)}
-        <input name="meta-${esc(p.id)}" type="number" inputmode="numeric" min="0" max="9999" step="1" placeholder="Sem meta" value="${Number(valores[p.id]) > 0 ? Number(valores[p.id]) : ''}">
-      </label>`,
-  ).join('');
+  const { padrao, meses } = metasAtuais();
+  const propria = meses[chaveMes(ano, mes)];
+  $('#listaMetas').innerHTML = `
+    <fieldset class="tipos-matricula">
+      <legend>Meta padrão (todos os meses)</legend>
+      ${tabelaMetas('padrao', padrao)}
+    </fieldset>
+    <label class="metas-check"><input type="checkbox" id="metaPropria" ${propria ? 'checked' : ''}> ${MESES[mes]}/${ano} tem meta diferente</label>
+    <fieldset class="tipos-matricula" id="campoMetaMes" ${propria ? '' : 'hidden'}>
+      <legend>Meta só de ${MESES[mes]}/${ano}</legend>
+      ${tabelaMetas('mes', propria || padrao)}
+    </fieldset>`;
   $('#dlgMetas').showModal();
-  $('#listaMetas input')?.focus();
+  $('#listaMetas input[type=number]')?.focus();
 }
 
 async function salvarMetas(e) {
   e.preventDefault();
   const { ano, mes } = estado.mesPlacar;
   const f = $('#formMetas');
-  const valores = Object.fromEntries(POLOS.map((p) => [p.id, Math.min(9999, Math.max(0, Math.round(Number(f[`meta-${p.id}`].value) || 0)))]));
+  const ler = (prefixo) => Object.fromEntries(POLOS.map((p) => [p.id, { graduacao: qtdMeta(f[`${prefixo}-${p.id}-graduacao`].value), pos: qtdMeta(f[`${prefixo}-${p.id}-pos`].value) }]));
+  const { meses } = metasAtuais();
+  const chave = chaveMes(ano, mes);
+  if ($('#metaPropria').checked) meses[chave] = ler('mes');
+  else delete meses[chave];
   $('#dlgMetas').close();
   try {
-    await estado.store.salvarMetas(chaveMes(ano, mes), valores);
-    toast(`Metas de ${MESES[mes]}/${ano} salvas`);
+    await estado.store.salvarMetas({ padrao: ler('padrao'), meses });
+    toast('Metas salvas');
   } catch (err) {
     console.error(err);
     toast(`Erro ao salvar as metas: ${err.message || err}`, 'erro');
@@ -904,7 +948,7 @@ function cardLead(l) {
       ${l.obs ? `<p class="cob-obs">${esc(l.obs)}</p>` : ''}
       ${meta ? `<p class="cob-meta" title="Criado em ${esc(dataHora(l.criadoEm))}${l.criadoPor ? ` por ${esc(l.criadoPor)}` : ''}">${meta}</p>` : ''}
       <div class="cob-acoes">
-        <button type="button" class="btn btn-mini btn-primario" data-acao="msg-lead" data-id="${esc(l.id)}">💬 Mensagem</button>
+        <a class="btn btn-mini btn-primario" href="${esc(linkWhats(l.telefone))}"${alvoWhats} title="Abrir a conversa no WhatsApp">💬 Mensagem</a>
         <button type="button" class="btn btn-mini" data-acao="editar-lead" data-id="${esc(l.id)}" aria-label="Editar lead">✏️</button>
         ${i > 0 ? `<button type="button" class="btn btn-mini" data-acao="lead-voltar" data-id="${esc(l.id)}" title="Etapa anterior" aria-label="Voltar etapa">◀</button>` : ''}
         ${i < STATUS.length - 1 ? `<button type="button" class="btn btn-mini" data-acao="lead-avancar" data-id="${esc(l.id)}" title="Próxima etapa" aria-label="Avançar etapa">▶</button>` : ''}
@@ -1389,11 +1433,6 @@ async function executarAcao(acao, el) {
       renderPlacar();
       return renderQuadroLeads();
     }
-    case 'msg-lead': {
-      const lead = estado.leads.find((l) => l.id === el.dataset.id);
-      if (lead) abrirMensagem({ telefone: lead.telefone });
-      return;
-    }
     case 'exportar':
       return exportarCsv();
   }
@@ -1430,6 +1469,9 @@ $('#buscaLead').addEventListener('input', (e) => {
 
 $('#formLead').addEventListener('submit', salvarLead);
 $('#formMetas').addEventListener('submit', salvarMetas);
+$('#formMetas').addEventListener('change', (e) => {
+  if (e.target.id === 'metaPropria') $('#campoMetaMes').hidden = !e.target.checked;
+});
 
 $('#msgCurso').addEventListener('change', (e) => {
   const tipo = cursoPorId[e.target.value]?.tipo;
@@ -1566,7 +1608,7 @@ function abrirApp() {
     corrigirMeuNomeNosLeads();
   });
   estado.store.ouvirMetas?.((metas) => {
-    estado.metas = metas;
+    estado.metasSalvas = metas;
     if (!$('#quadroMatriculas').hidden) renderPlacar();
   });
 

@@ -1,9 +1,11 @@
 :root {
-  /* Tema da campanha 70% OFF (azul-marinho + laranja UniFatecie).
-     Para outra campanha, troque só estas três cores. */
-  --escuro: #0f1f3d;
-  --escuro-2: #1c3363;
-  --destaque: #ff6a13;
+  /* Tema da campanha 70% OFF (grafite, laranja e creme da arte oficial UniFatecie).
+     Para outra campanha, troque só estas cores. */
+  --escuro: #262626;
+  --escuro-2: #383838;
+  --destaque: #ff5c00;
+  --destaque-sombra: #c2410c;
+  --creme: #f6ebdc;
   --fundo: #f3f4f6;
   --card: #ffffff;
   --texto: #1f2329;
@@ -48,7 +50,10 @@ p { margin: 0; }
 
 .topo {
   background: var(--escuro);
-  background-image: linear-gradient(100deg, var(--escuro) 55%, var(--escuro-2));
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  background-size: 40px 40px;
   color: #fff;
   border-bottom: 4px solid var(--destaque);
 }
@@ -74,10 +79,12 @@ p { margin: 0; }
   border-radius: 8px;
   text-align: center;
 }
-.selo-campanha { font-size: 10px; padding: 6px 9px; transform: rotate(-4deg); box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25); }
-.selo-campanha b { display: block; font-size: 19px; letter-spacing: 0; line-height: 1; }
+.selo-campanha { background: none; padding: 0; display: inline-flex; align-items: center; gap: 3px; transform: rotate(-4deg); }
+.selo-campanha b { font-family: 'Poppins', system-ui, sans-serif; font-weight: 900; font-size: 34px; line-height: 0.9; letter-spacing: -0.04em; color: var(--destaque); text-shadow: 2px 2px 0 var(--destaque-sombra); }
+.selo-campanha i { font-style: normal; font-family: 'Anton', Impact, 'Arial Narrow', sans-serif; font-size: 15px; letter-spacing: 0.04em; line-height: 1; color: var(--escuro); background: var(--destaque); padding: 3px 5px 2px; box-shadow: 2px 2px 0 var(--destaque-sombra); transform: translateY(5px); }
 .topo h1 { font-size: 1.15rem; font-weight: 700; }
-.topo p { color: #c8d2e6; font-size: 0.85rem; }
+.topo h1#tituloPolo { font-family: 'Anton', Impact, 'Arial Narrow', sans-serif; font-weight: 400; font-size: 1.45rem; letter-spacing: 0.02em; text-transform: uppercase; color: var(--creme); }
+.topo p { color: #d9cfc2; font-size: 0.85rem; }
 .usuario { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; font-size: 0.9rem; min-width: 0; }
 .usuario .btn-topo { white-space: nowrap; }
 .usuario-nome { color: #e7e8ec; }
@@ -146,7 +153,7 @@ p { margin: 0; }
 }
 .btn:hover { background: #f5f6f8; border-color: #cfd4da; }
 .btn:focus-visible, .chip:focus-visible, .resumo-item:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible {
-  outline: 3px solid rgba(255, 106, 19, 0.7);
+  outline: 3px solid rgba(255, 92, 0, 0.7);
   outline-offset: 1px;
 }
 .btn-primario { background: var(--escuro); color: #fff; border-color: var(--escuro); }
@@ -191,7 +198,7 @@ p { margin: 0; }
   overflow-wrap: anywhere;
 }
 .card-obs { font-size: 0.82rem; color: var(--suave); }
-.card-resumo { font-size: 0.88rem; line-height: 1.55; background: #fff4ec; border: 1px solid #ffd9bf; border-radius: 8px; padding: 7px 10px; }
+.card-resumo { font-size: 0.88rem; line-height: 1.55; background: var(--creme); border: 2px solid var(--destaque); box-shadow: 3px 3px 0 var(--destaque); border-radius: 8px; padding: 7px 10px; }
 .card-obs-regra { color: var(--suave); font-size: 0.8rem; }
 .card-subtitulo { font-size: 0.85rem; color: var(--suave); margin-top: -4px; }
 .card-links { display: flex; flex-direction: column; gap: 8px; }
@@ -295,8 +302,8 @@ p { margin: 0; }
 }
 .card-curso {
   background: var(--escuro);
-  color: #f3f6fb;
-  border: 1px solid #22396b;
+  color: #f6efe6;
+  border: 1px solid #3a3a3a;
   border-radius: var(--raio);
   box-shadow: var(--sombra);
   padding: 16px;
@@ -316,21 +323,21 @@ p { margin: 0; }
   padding: 3px 11px;
   border-radius: 999px;
 }
-.curso-sub { color: #aebbd4; font-size: 0.9rem; }
+.curso-sub { color: #bdb3a7; font-size: 0.9rem; }
 .preco { display: flex; flex-direction: column; margin: 2px 0; }
-.preco-de { color: #aebbd4; font-size: 0.85rem; }
-.preco-por { font-size: 0.95rem; color: #e6ebf5; }
+.preco-de { color: #bdb3a7; font-size: 0.85rem; }
+.preco-por { font-size: 0.95rem; color: #efe6da; }
 .preco-por strong { font-size: 1.25rem; color: #4ade80; }
-.preco-mes { font-size: 0.85rem; color: #aebbd4; font-weight: 500; }
-.preco-nota { font-size: 0.78rem; color: #aebbd4; }
+.preco-mes { font-size: 0.85rem; color: #bdb3a7; font-weight: 500; }
+.preco-nota { font-size: 0.78rem; color: #bdb3a7; }
 .card-curso .card-acoes { padding-top: 6px; }
-.card-curso .btn { background: transparent; border-color: #3a5590; color: #f3f6fb; }
-.card-curso .btn:hover { background: #22396b; border-color: #5470a8; }
+.card-curso .btn { background: transparent; border-color: #4d4d4d; color: #f6efe6; }
+.card-curso .btn:hover { background: #3a3a3a; border-color: #666666; }
 .card-curso .btn-primario { background: var(--destaque); border-color: var(--destaque); color: #111; }
 .card-curso .btn-primario:hover { background: #ff8a42; border-color: #ff8a42; }
 .card-campanha {
   background: var(--escuro);
-  color: #f3f6fb;
+  color: #f6efe6;
   border: 1px solid #f97316;
   border-radius: var(--raio);
   box-shadow: var(--sombra);
@@ -344,9 +351,9 @@ p { margin: 0; }
 .campanha-img { width: 100%; height: auto; border-radius: 10px; display: block; }
 .card-campanha.sem-imagem { grid-template-columns: 1fr; }
 .campanha-corpo { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.campanha-dica { font-size: 0.8rem; color: #aebbd4; }
-.card-campanha .btn { background: transparent; border-color: #3a5590; color: #f3f6fb; }
-.card-campanha .btn:hover { background: #22396b; border-color: #5470a8; }
+.campanha-dica { font-size: 0.8rem; color: #bdb3a7; }
+.card-campanha .btn { background: transparent; border-color: #4d4d4d; color: #f6efe6; }
+.card-campanha .btn:hover { background: #3a3a3a; border-color: #666666; }
 .card-campanha .btn-primario { background: var(--destaque); border-color: var(--destaque); color: #111; }
 .card-campanha .btn-primario:hover { background: #ff8a42; border-color: #ff8a42; }
 @media (max-width: 560px) {

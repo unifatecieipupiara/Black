@@ -1,7 +1,7 @@
-import { FIREBASE_CONFIG } from './config.js?v=202612111940';
-import { criarArmazenamento } from './armazenamento.js?v=202612111940';
-import { abrirDados, ChaveIncorreta, formatoDeChaveValido } from './cofre.js?v=202612111940';
-import Sortable from './vendor/sortable.esm.js?v=202612111940';
+import { FIREBASE_CONFIG } from './config.js?v=202612141331';
+import { criarArmazenamento } from './armazenamento.js?v=202612141331';
+import { abrirDados, ChaveIncorreta, formatoDeChaveValido } from './cofre.js?v=202612141331';
+import Sortable from './vendor/sortable.esm.js?v=202612141331';
 import {
   $,
   esc,
@@ -18,11 +18,11 @@ import {
   dataHora,
   primeiroNome,
   POLOS,
-} from './util.js?v=202612111940';
+} from './util.js?v=202612141331';
 
 // Dados da campanha: só existem depois do login (vêm criptografados — ver cofre.js).
 let POLO = {};
-let GRUPOS_BLACK = [];
+let GRUPOS = []; // grupos de valor da Graduação (mensalidade de cada grupo)
 let TIPOS_COM_GRUPOS = [];
 let OBSERVACOES = {};
 let CAMPANHA = null;
@@ -56,7 +56,7 @@ const dataCurta = (ms) => (ms ? new Date(ms).toLocaleDateString('pt-BR', { day: 
 
 function aplicarDados(d) {
   POLO = d.POLO || {};
-  GRUPOS_BLACK = d.GRUPOS_BLACK || [];
+  GRUPOS = d.GRUPOS || d.GRUPOS_BLACK || [];
   TIPOS_COM_GRUPOS = d.TIPOS_COM_GRUPOS || [];
   OBSERVACOES = d.OBSERVACOES || {};
   CAMPANHA = d.CAMPANHA || null;
@@ -75,16 +75,55 @@ function aplicarDados(d) {
 
 const reais = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }).replace(/\s/g, ' ');
 
+// Grupo: "valor" é a mensalidade (com pontualidade); "promo" (opcional) é um preço de campanha
+// mostrado como "de valor por promo". Os nomes antigos "de"/"por" continuam valendo.
+const valorGrupo = (g) => g.valor ?? g.de;
+const promoGrupo = (g) => (typeof (g.promo ?? g.por) === 'number' ? g.promo ?? g.por : null);
+const promoDoCurso = (c) => (typeof (c.valorPromo ?? c.valorBlack) === 'number' ? c.valorPromo ?? c.valorBlack : null);
+
 function grupoCurso(c) {
   if (!TIPOS_COM_GRUPOS.includes(c.tipo) || typeof c.valorNormal !== 'number') return null;
-  return GRUPOS_BLACK.find((g) => Math.abs(g.de - c.valorNormal) < 0.005) || null;
+  return GRUPOS.find((g) => Math.abs(valorGrupo(g) - c.valorNormal) < 0.005) || null;
 }
+
+// A campanha tem preço promocional ("de/por")? Se não, o valor do curso já é o da campanha.
+const campanhaComPromo = () => GRUPOS.some((g) => promoGrupo(g) !== null) || cursos.some((c) => promoDoCurso(c) !== null);
 
 function precoCurso(c) {
   const normal = typeof c.valorNormal === 'number' ? c.valorNormal : null;
-  if (normal === null) return { normal: null, black: null };
-  const black = typeof c.valorBlack === 'number' ? c.valorBlack : (grupoCurso(c)?.por ?? null);
-  return { normal, black: black !== null && black < normal ? black : null };
+  if (normal === null) return { normal: null, promo: null };
+  const promo = promoDoCurso(c) ?? (grupoCurso(c) ? promoGrupo(grupoCurso(c)) : null);
+  return { normal, promo: promo !== null && promo < normal ? promo : null };
+}
+
+// 1ª mensalidade: texto fixo ("Janeiro") ou lista por data da matrícula:
+// [{ ate: 'AAAA-MM-DD', mes: 'Janeiro' }, { mes: 'Fevereiro' }] → vale a 1ª faixa cuja data ainda não passou.
+const hojeISO = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+function primeiraMensalidade(tipo, hoje = hojeISO()) {
+  const pm = tipo?.primeiraMensalidade;
+  if (!Array.isArray(pm)) return pm || '';
+  return (pm.find((f) => !f.ate || hoje <= f.ate) || pm[pm.length - 1] || {}).mes || '';
+}
+const dataBR = (iso) => iso.split('-').reverse().join('/');
+// "Janeiro para matrículas até 28/12/2026 · Fevereiro a partir de 29/12/2026" (para o card do tipo).
+function textoPrimeiraMensalidade(tipo) {
+  const pm = tipo?.primeiraMensalidade;
+  if (!Array.isArray(pm)) return pm || '';
+  return pm
+    .map((f, i) => {
+      const antes = pm[i - 1]?.ate;
+      if (f.ate) return `${f.mes} para matrículas ${antes ? `de ${dataBR(proximoDia(antes))} ` : ''}até ${dataBR(f.ate)}`;
+      return antes ? `${f.mes} a partir de ${dataBR(proximoDia(antes))}` : f.mes;
+    })
+    .join(' · ');
+}
+function proximoDia(iso) {
+  const d = new Date(`${iso}T12:00:00`);
+  d.setDate(d.getDate() + 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 // Transferência: só cursos de Graduação de grupos que aceitam transferência.
@@ -135,7 +174,13 @@ const estado = {
 // Mensagem geral da campanha (vai com a imagem e o link de todos os cursos).
 function mensagemCampanha() {
   if (!CAMPANHA) return '';
-  const valores = { polo: POLO.nome || '', campanha: POLO.campanha || '', link: CAMPANHA.link || '' };
+  const valores = {
+    polo: POLO.nome || '',
+    campanha: POLO.campanha || '',
+    periodo: POLO.periodo || '',
+    link: CAMPANHA.link || '',
+    primeiraMensalidade: primeiraMensalidade(tipoPorId.graduacao).toLowerCase(),
+  };
   return CAMPANHA.mensagem.replace(/\{(\w+)\}/g, (m, k) => (k in valores ? valores[k] : m)).trim();
 }
 
@@ -145,12 +190,12 @@ function montarMensagem({ cursoId, ingresso }) {
   if (!curso) return '';
   const tipo = tipoPorId[ingresso] || tipoPorId[curso.tipo];
   const modelo = curso.mensagem || tipo?.mensagem || '';
-  const { normal, black } = precoCurso(curso);
+  const { normal, promo } = precoCurso(curso);
   const parcelado = typeof curso.valorParcela === 'number';
-  const valor = parcelado ? curso.valorParcela : (black ?? normal);
+  const valor = parcelado ? curso.valorParcela : (promo ?? normal);
   let oferta = '';
   if (parcelado) oferta = `*${curso.parcelas}× de ${reais(curso.valorParcela)}*`;
-  else if (valor !== null) oferta = black !== null ? `~${reais(normal)}~ por *${reais(black)}*` : `*${reais(normal)}*`;
+  else if (valor !== null) oferta = promo !== null ? `~${reais(normal)}~ por *${reais(promo)}*` : `*${reais(normal)}*`;
   const valores = {
     curso: curso.nome || '',
     grau: curso.grau || '',
@@ -160,13 +205,14 @@ function montarMensagem({ cursoId, ingresso }) {
     area: curso.area || '',
     lancamento: curso.lancamento || '',
     valor: valor !== null ? reais(valor) : '',
-    valorDe: !parcelado && black !== null ? reais(normal) : '',
+    valorDe: !parcelado && promo !== null ? reais(normal) : '',
     oferta,
     matricula: curso.matricula || tipo?.matricula || '',
-    primeiraMensalidade: tipo?.primeiraMensalidade || '',
+    primeiraMensalidade: primeiraMensalidade(tipo),
     detalhes: detalhesCurso(curso).join('\n'),
     polo: POLO.nome,
     campanha: POLO.campanha,
+    periodo: POLO.periodo || '',
   };
 
   const linhas = modelo.split('\n').flatMap((linhaOriginal) => {
@@ -202,13 +248,14 @@ function renderAvisos() {
   const semCursos = TIPOS.filter((t) => ['graduacao', 'segunda', 'pos'].includes(t.id) && !cursos.some((c) => c.tipo === t.id)).map(
     (t) => t.nome,
   );
-  const semBlack = cursos.filter((c) => precoCurso(c).normal !== null && precoCurso(c).black === null);
+  // Só cobra preço promocional quando a campanha usa "de/por".
+  const semPromo = campanhaComPromo() ? cursos.filter((c) => precoCurso(c).normal !== null && precoCurso(c).promo === null) : [];
   if (semLink.length) pendencias.push(`link de matrícula (${semLink.join(', ')})`);
   if (semCupom.length) pendencias.push(`cupom (${semCupom.join(', ')})`);
-  if (semBlack.length) {
-    const nomes = semBlack.map((c) => `${c.nome} (${tipoPorId[c.tipo]?.nome || c.tipo})`);
+  if (semPromo.length) {
+    const nomes = semPromo.map((c) => `${c.nome} (${tipoPorId[c.tipo]?.nome || c.tipo})`);
     pendencias.push(
-      `valor da Black Friday de ${nomes.length > 6 ? `${nomes.length} cursos` : nomes.join(', ')} — aparece o valor normal`,
+      `valor da campanha de ${nomes.length > 6 ? `${nomes.length} cursos` : nomes.join(', ')} — aparece o valor normal`,
     );
   }
   if (semCursos.length) pendencias.push(`cursos de ${semCursos.join(', ')}`);
@@ -277,6 +324,18 @@ function tipoMatriculaInicial() {
   return TIPOS[0]?.id || null;
 }
 
+// Matrícula e 1ª mensalidade do tipo (o que vale hoje fica em destaque).
+function resumoTipo(t) {
+  const itens = [];
+  if (t.matricula) itens.push(`✨ Matrícula: <strong>${esc(t.matricula)}</strong>`);
+  if (t.primeiraMensalidade) {
+    const hoje = primeiraMensalidade(t);
+    const regra = Array.isArray(t.primeiraMensalidade) ? ` <span class="card-obs-regra">(${esc(textoPrimeiraMensalidade(t))})</span>` : '';
+    itens.push(`🗓️ 1ª mensalidade hoje: <strong>${esc(hoje)}</strong>${regra}`);
+  }
+  return itens.length ? `<p class="card-resumo">${itens.join('<br>')}</p>` : '';
+}
+
 function cardMatricula(t) {
   const links = linksDoTipo(t);
   const cupons = (t.cupons || []).filter((c) => c.codigo);
@@ -323,6 +382,7 @@ function cardMatricula(t) {
                   .join('')}</div>`
               : ''
           }
+          ${resumoTipo(t)}
           ${t.obs ? `<p class="card-obs">${esc(t.obs)}</p>` : ''}
         </div>
       </article>`;
@@ -476,7 +536,8 @@ function cardCurso(c) {
     ? [c.duracao, c.cargaHoraria].filter(Boolean).join(' · ')
     : [c.duracao, mensalidades ? `${mensalidades} mensalidades` : ''].filter(Boolean).join(' · ');
   const etiquetas = etiquetasCurso(c);
-  const { normal, black } = precoCurso(c);
+  const { normal, promo } = precoCurso(c);
+  const notaValor = promo !== null ? '' : campanhaComPromo() ? 'valor normal' : 'com pontualidade';
   return `
     <article class="card-curso">
       <h4 class="curso-titulo">${c.grau ? `<span class="curso-grau">${esc(c.grau)} em</span> ` : ''}${esc(c.nome)}</h4>
@@ -491,7 +552,7 @@ function cardCurso(c) {
       }
       ${
         normal !== null
-          ? `<p class="preco">${black !== null ? `<span class="preco-de">de <s>${reais(normal)}</s></span>` : ''}<span class="preco-por">${black !== null ? 'por ' : ''}<strong>${reais(black ?? normal)}</strong><span class="preco-mes">/mês</span></span>${black === null ? '<span class="preco-nota">valor normal</span>' : ''}</p>`
+          ? `<p class="preco">${promo !== null ? `<span class="preco-de">de <s>${reais(normal)}</s></span>` : ''}<span class="preco-por">${promo !== null ? 'por ' : ''}<strong>${reais(promo ?? normal)}</strong><span class="preco-mes">/mês</span></span>${notaValor ? `<span class="preco-nota">${notaValor}</span>` : ''}</p>`
           : ''
       }
       <div class="card-acoes">
@@ -613,7 +674,7 @@ function renderCampanha() {
   const compartilhar = podeCompartilharImagem();
   el.innerHTML = `
     <article class="card-campanha">
-      <img class="campanha-img" src="${esc(CAMPANHA.imagem)}" alt="Arte da campanha Black Friday" loading="lazy">
+      <img class="campanha-img" src="${esc(CAMPANHA.imagem)}" alt="Arte da campanha ${esc(POLO.campanha || '')}" loading="lazy">
       <div class="campanha-corpo">
         <h3 class="curso-titulo">📣 ${esc(CAMPANHA.titulo)}</h3>
         <p class="curso-sub">Imagem + texto da campanha. Ideal para o primeiro contato.</p>
@@ -1621,7 +1682,7 @@ function exportarCsv() {
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
   const a = document.createElement('a');
   a.href = url;
-  a.download = `leads-black-friday-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `leads-${slug(POLO.campanha || 'campanha')}-${new Date().toISOString().slice(0, 10)}.csv`;
   document.body.appendChild(a);
   a.click();
   a.remove();

@@ -1,6 +1,7 @@
-# Black Friday · UniFatecie – Polo Ipupiara
+# Campanha 70% OFF · UniFatecie – Polo Ipupiara
 
-Painel simples para a campanha de Black Friday (novembro):
+Painel simples para as campanhas do polo (atual: **70% OFF**, de 14/12/2026 a 28/02/2027;
+antes, Black Friday):
 
 - **Links de matrícula e vouchers** no topo (uso interno): Graduação, 2ª Graduação, Pós-Graduação e Transferência.
 - **Lista de cursos** com valores e **mensagem pronta** para copiar ou abrir direto no WhatsApp
@@ -154,10 +155,12 @@ CHAVE_DADOS='<chave>' node ferramentas/dados.mjs fechar    # atualiza js/dados.e
 
 Depois faça commit só do `js/dados.enc.json`. O site atualiza sozinho em 1–2 minutos.
 
-- **Valores da Black Friday:** `GRUPOS_BLACK` (Grupo Base a Grupo 6, "de/por"). O grupo de cada
-  curso é encontrado pela mensalidade normal. Para um valor específico de um curso, preencha a
-  última coluna da linha do curso.
-- **Cursos:** uma linha por curso (nome, modalidade, duração, mensalidade normal, estágio, TCC,
+- **Valores da campanha:** `GRUPOS` (Grupo Base a Grupo 6, `valor` = mensalidade com pontualidade).
+  O grupo de cada curso é encontrado pela mensalidade da tabela de cursos. Para uma campanha com
+  "de/por", acrescente `promo` no grupo (ou a última coluna da linha do curso).
+- **1ª mensalidade:** texto fixo ou lista por data (`PRIMEIRA_MENSALIDADE`: Janeiro para matrículas
+  até 28/12, Fevereiro depois). O painel e as mensagens mostram sozinhos o mês que vale no dia.
+- **Cursos:** uma linha por curso (nome, modalidade, duração, mensalidade, estágio, TCC,
   prova no polo, aula no MegaPolo). Os de Graduação e 2ª Graduação vieram do Notion.
 - **Pós-Graduação:** uma linha por curso (área, nome, meses, carga horária e, se for o caso,
   lançamento / em breve / destaque / parcela diferente). Condição padrão em `POS_CONDICAO`

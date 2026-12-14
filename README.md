@@ -158,8 +158,8 @@ Depois faça commit só do `js/dados.enc.json`. O site atualiza sozinho em 1–2
 - **Valores da campanha:** `GRUPOS` (Grupo Base a Grupo 6, `valor` = mensalidade com pontualidade).
   O grupo de cada curso é encontrado pela mensalidade da tabela de cursos. Para uma campanha com
   "de/por", acrescente `promo` no grupo (ou a última coluna da linha do curso).
-- **1ª mensalidade:** texto fixo ou lista por data (`PRIMEIRA_MENSALIDADE`: Janeiro para matrículas
-  até 28/12, Fevereiro depois). O painel e as mensagens mostram sozinhos o mês que vale no dia.
+- **1ª mensalidade:** `PRIMEIRA_MENSALIDADE` (texto, ex.: 'Janeiro'). Para trocar o mês, mude ali.
+  Também aceita uma lista por data (`[{ ate: 'AAAA-MM-DD', mes: '…' }, { mes: '…' }]`).
 - **Cursos:** uma linha por curso (nome, modalidade, duração, mensalidade, estágio, TCC,
   prova no polo, aula no MegaPolo). Os de Graduação e 2ª Graduação vieram do Notion.
 - **Pós-Graduação:** uma linha por curso (área, nome, meses, carga horária e, se for o caso,

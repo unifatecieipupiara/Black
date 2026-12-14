@@ -1,7 +1,7 @@
-import { FIREBASE_CONFIG } from './config.js?v=202612141350';
-import { criarArmazenamento } from './armazenamento.js?v=202612141350';
-import { abrirDados, ChaveIncorreta, formatoDeChaveValido } from './cofre.js?v=202612141350';
-import Sortable from './vendor/sortable.esm.js?v=202612141350';
+import { FIREBASE_CONFIG } from './config.js?v=202612141358';
+import { criarArmazenamento } from './armazenamento.js?v=202612141358';
+import { abrirDados, ChaveIncorreta, formatoDeChaveValido } from './cofre.js?v=202612141358';
+import Sortable from './vendor/sortable.esm.js?v=202612141358';
 import {
   $,
   esc,
@@ -18,7 +18,7 @@ import {
   dataHora,
   primeiroNome,
   POLOS,
-} from './util.js?v=202612141350';
+} from './util.js?v=202612141358';
 
 // Dados da campanha: só existem depois do login (vêm criptografados — ver cofre.js).
 let POLO = {};
@@ -108,7 +108,7 @@ function primeiraMensalidade(tipo, hoje = hojeISO()) {
   return (pm.find((f) => !f.ate || hoje <= f.ate) || pm[pm.length - 1] || {}).mes || '';
 }
 const dataBR = (iso) => iso.split('-').reverse().join('/');
-// "Janeiro para matrículas até 28/12/2026 · Fevereiro a partir de 29/12/2026" (para o card do tipo).
+// Ex.: "Janeiro para matrículas até 10/01/2027 · Fevereiro a partir de 11/01/2027" (para o card do tipo).
 function textoPrimeiraMensalidade(tipo) {
   const pm = tipo?.primeiraMensalidade;
   if (!Array.isArray(pm)) return pm || '';
@@ -329,9 +329,9 @@ function resumoTipo(t) {
   const itens = [];
   if (t.matricula) itens.push(`✨ Matrícula: <strong>${esc(t.matricula)}</strong>`);
   if (t.primeiraMensalidade) {
-    const hoje = primeiraMensalidade(t);
-    const regra = Array.isArray(t.primeiraMensalidade) ? ` <span class="card-obs-regra">(${esc(textoPrimeiraMensalidade(t))})</span>` : '';
-    itens.push(`🗓️ 1ª mensalidade hoje: <strong>${esc(hoje)}</strong>${regra}`);
+    const porData = Array.isArray(t.primeiraMensalidade);
+    const regra = porData ? ` <span class="card-obs-regra">(${esc(textoPrimeiraMensalidade(t))})</span>` : '';
+    itens.push(`🗓️ 1ª mensalidade${porData ? ' hoje' : ''}: <strong>${esc(primeiraMensalidade(t))}</strong>${regra}`);
   }
   return itens.length ? `<p class="card-resumo">${itens.join('<br>')}</p>` : '';
 }

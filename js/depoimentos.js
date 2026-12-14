@@ -4,8 +4,8 @@
 // aprova (vai para o carrossel do site), edita, tira do site ou exclui.
 // As regras do Firestore (firestore.rules) garantem quem pode fazer o quê.
 
-import { FIREBASE_CONFIG } from './config.js?v=202612141350';
-import { $, esc, toast, primeiroNome, tempoRelativo, dataHora } from './util.js?v=202612141350';
+import { FIREBASE_CONFIG } from './config.js?v=202612141358';
+import { $, esc, toast, primeiroNome, tempoRelativo, dataHora } from './util.js?v=202612141358';
 
 const GESTORA = 'agaleriacampos@gmail.com';
 const VERSAO_FIREBASE = '13.1.0';

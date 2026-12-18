@@ -4,120 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <title>Cobranças · UniFatecie</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%23262626'/><text x='32' y='42' font-size='26' font-family='Arial' font-weight='700' text-anchor='middle' fill='%23ff5c00'>R$</text></svg>">
-  <link rel="stylesheet" href="css/estilo.css?v=202612141358">
+  <title>Cancelamentos · UniFatecie</title>
+  <!-- Endereço antigo: leva para a página de cancelamentos (para quem salvou o link). -->
+  <meta http-equiv="refresh" content="0; url=cancelamentos.html">
+  <script>location.replace('cancelamentos.html' + location.hash);</script>
 </head>
 <body>
-  <header class="topo">
-    <div class="topo-int">
-      <div class="marca">
-        <span class="selo">COBRAN<br>ÇAS</span>
-        <div>
-          <h1>Cobranças · UniFatecie</h1>
-          <p>Feirão da Negociação · Pós-Graduação</p>
-        </div>
-      </div>
-      <div id="usuario" class="usuario"></div>
-    </div>
-  </header>
-
-  <!-- Tela de acesso: só a gestora entra -->
-  <main id="telaAcesso" class="tela-acesso">
-    <div class="acesso-card" id="acessoConteudo" aria-live="polite">
-      <p>Carregando…</p>
-    </div>
-  </main>
-
-  <div id="app" hidden>
-    <div class="cob-layout">
-      <!-- Menu de etapas: uma etapa aberta por vez (no celular, vira uma faixa no topo) -->
-      <nav class="cob-menu" id="cobMenu" aria-label="Etapas"></nav>
-
-      <main class="conteudo cob-principal">
-        <div id="cobPolos" class="chips cob-polos" role="group" aria-label="Filtrar por polo"></div>
-        <div id="cobConferir" class="aviso aviso-perigo cob-conferir" role="status" hidden></div>
-        <div id="cobResumo" class="cob-resumo"></div>
-        <div class="barra">
-          <input type="search" id="cobBusca" class="campo-busca" placeholder="Buscar por nome, telefone ou observação…" aria-label="Buscar aluno">
-          <div class="barra-acoes">
-            <button type="button" class="btn btn-primario" data-acao="novo">+ Novo aluno</button>
-            <button type="button" class="btn" data-acao="importar">📥 Importar planilha</button>
-          </div>
-        </div>
-        <div id="cobRepetidos" class="aviso aviso-alerta cob-repetidos" hidden></div>
-        <section class="cob-etapa" aria-labelledby="cobTitulo">
-          <h2 class="cob-etapa-titulo" id="cobTitulo"></h2>
-          <p class="cob-dica">Mude de etapa pelo <strong>Mover</strong>, pelo ✏️ ou arrastando o card até a etapa no menu (no celular, segure o card antes de arrastar).</p>
-          <div class="cob-lista" id="cobLista"></div>
-        </section>
-      </main>
-    </div>
-  </div>
-
-  <!-- Cadastro / edição de aluno -->
-  <dialog id="dlgAluno" aria-labelledby="dlgAlunoTitulo">
-    <form id="formAluno" method="dialog" class="form">
-      <h3 id="dlgAlunoTitulo">Novo aluno</h3>
-      <label>Nome *
-        <input name="nome" required maxlength="200" autocomplete="off">
-      </label>
-      <div class="form-linha">
-        <label>WhatsApp
-          <input name="telefone" type="tel" inputmode="tel" placeholder="(77) 99999-9999" maxlength="40" autocomplete="off">
-        </label>
-        <label>Mensalidades em atraso
-          <input name="qtd" type="number" inputmode="numeric" min="0" max="120" step="1" placeholder="Opcional">
-        </label>
-      </div>
-      <label>Tipo de curso *
-        <select name="tipo" required></select>
-      </label>
-      <div class="form-linha">
-        <label>Polo *
-          <select name="polo" required></select>
-        </label>
-        <label>Etapa
-          <select name="etapa"></select>
-        </label>
-      </div>
-      <label id="campoPrevisao" hidden>Data da solicitação do cancelamento
-        <input name="solicitacao" type="text" inputmode="numeric" placeholder="dd/mm/aaaa" maxlength="10" autocomplete="off">
-        <span class="cob-ajuda" id="dicaPrevisao"></span>
-      </label>
-      <label>Observação
-        <textarea name="obs" rows="3" maxlength="2000" placeholder="Opcional. Ex.: proposta 3x de R$ …, paga dia 10"></textarea>
-      </label>
-      <div class="form-botoes">
-        <button type="button" class="btn btn-perigo" data-acao="excluir" id="btnExcluir" hidden>🗑️ Excluir</button>
-        <button type="button" class="btn" data-acao="fechar-dialogo">Cancelar</button>
-        <button type="submit" class="btn btn-primario">Salvar</button>
-      </div>
-    </form>
-  </dialog>
-
-  <!-- Importar alunos de uma planilha (copiar e colar) -->
-  <dialog id="dlgImportar" aria-labelledby="dlgImportarTitulo" class="dlg-largo">
-    <div class="form">
-      <h3 id="dlgImportarTitulo">Importar alunos da planilha</h3>
-      <p class="pequeno">Copie as linhas da planilha de inadimplência e cole abaixo. Planilha de Graduação, nesta ordem: <strong>Polo, Aluno, Telefone, Vencimento, Valor</strong> (a planilha antiga, com Status, Data de Vencimento, Valor, Aluno e Filial, também funciona). Cada linha é uma mensalidade; o sistema junta as linhas de cada aluno e conta quantas estão em atraso.</p>
-      <label>Linhas da planilha
-        <textarea id="impTexto" rows="6" placeholder="IPUPIARA - BA	Nome do Aluno	(77) 99999-9999	10/12/2025	R$ 65,78"></textarea>
-      </label>
-      <div class="form-botoes imp-opcoes">
-        <button type="button" class="btn" data-acao="imp-ler">🔍 Ler planilha</button>
-        <label class="imp-etapa">Alunos novos entram em
-          <select id="impEtapa"></select>
-        </label>
-      </div>
-      <div id="impPrevia"></div>
-      <div class="form-botoes">
-        <button type="button" class="btn" data-acao="fechar-dialogo">Cancelar</button>
-        <button type="button" class="btn btn-primario" data-acao="imp-confirmar" id="impConfirmar" disabled>Importar</button>
-      </div>
-    </div>
-  </dialog>
-
-  <script type="module" src="js/cobrancas.js?v=202612141358"></script>
+  <p><a href="cancelamentos.html">Abrir Cancelamentos</a></p>
 </body>
 </html>

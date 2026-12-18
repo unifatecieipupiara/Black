@@ -1,7 +1,7 @@
-import { FIREBASE_CONFIG } from './config.js?v=202612141358';
-import { criarArmazenamento } from './armazenamento.js?v=202612141358';
-import { abrirDados, ChaveIncorreta, formatoDeChaveValido } from './cofre.js?v=202612141358';
-import Sortable from './vendor/sortable.esm.js?v=202612141358';
+import { FIREBASE_CONFIG } from './config.js?v=202612181418';
+import { criarArmazenamento } from './armazenamento.js?v=202612181418';
+import { abrirDados, ChaveIncorreta, formatoDeChaveValido } from './cofre.js?v=202612181418';
+import Sortable from './vendor/sortable.esm.js?v=202612181418';
 import {
   $,
   esc,
@@ -18,7 +18,7 @@ import {
   dataHora,
   primeiroNome,
   POLOS,
-} from './util.js?v=202612141358';
+} from './util.js?v=202612181418';
 
 // Dados da campanha: só existem depois do login (vêm criptografados — ver cofre.js).
 let POLO = {};
@@ -294,10 +294,10 @@ function renderUsuario() {
   } else if (store.modo === 'demo') {
     el.innerHTML = `${linksUteisHtml()}<span class="usuario-nome">Modo demonstração</span>`;
   } else if (usuario) {
-    // Atalho para a página de cobranças: só para a gestora (as regras do Firestore também garantem isso).
+    // Atalho para a página de cancelamentos: só para a gestora (as regras do Firestore também garantem isso).
     const n = estado.depoimentosPendentes;
     const depoimentos = `<a class="btn btn-topo" href="depoimentos.html" title="Depoimentos enviados pelo site">💬 Depoimentos${n > 0 ? ` <span class="contador contador-alerta">${n}</span>` : ''}</a>`;
-    el.innerHTML = `${linksUteisHtml()}${depoimentos}${ehGestora() ? '<a class="btn btn-topo" href="cobrancas.html">💰 Cobranças</a>' : ''}
+    el.innerHTML = `${linksUteisHtml()}${depoimentos}${ehGestora() ? '<a class="btn btn-topo" href="cancelamentos.html">✖️ Cancelamentos</a>' : ''}
       <button type="button" class="usuario-nome usuario-editar" data-acao="editar-nome" title="${esc(usuario.email)} · toque para editar seu nome">${esc(usuario.nome)} ✏️</button>
       <button type="button" class="btn btn-topo" data-acao="sair">Sair</button>`;
   } else {

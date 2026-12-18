@@ -31,21 +31,19 @@ Firestore, em `config/acesso` (campo `chave`), e só os e-mails autorizados cons
 No primeiro acesso o painel pede a chave uma vez e a salva lá; depois ela não é mais pedida.
 Para consultar a chave: Firebase → Firestore Database → coleção `config` → documento `acesso`.
 
-## Cobranças (só a gestora)
+## Cancelamentos (só a gestora)
 
-A página [`cobrancas.html`](cobrancas.html) é um funil de cobrança com um **menu lateral de etapas**
-(no celular, uma faixa no topo), mostrando uma etapa por vez: Entrar em contato, Bloqueados, Em negociação,
-Aguardando pagamento, Finalizado e, no cancelamento, Aguardando deferimento e Cancelado. No pedido de
-cancelamento, informa-se a **data da solicitação** (dd/mm/aaaa) e a página calcula a **previsão do deferimento**
-(40 dias depois); a partir dela, o card e o menu mostram um alerta para conferir se o pedido foi deferido.
-"Mensalidades em atraso" é opcional. O cadastro do aluno tem nome, WhatsApp, mensalidades em atraso, polo,
-tipo de curso e observação, e há mensagem pronta para cada etapa: Graduação/2ª Graduação usam o **Feirão da Negociação**; Pós-Graduação tem mensagens próprias. Para Graduação/2ª Graduação, em "Outras
-situações" há a mensagem **Evasão**, para quem matriculou e não acessou (retornar ao curso ou cancelar sem pagar nada,
-pois os boletos de quem não acessou são estornados). Os cards podem
-mudar de etapa pelo botão "Mover", pelo ✏️ ou arrastando até a etapa no menu (no celular, segure um instante antes de arrastar).
+A página [`cancelamentos.html`](cancelamentos.html) acompanha os pedidos de cancelamento, com um **menu de
+etapas** (no celular, uma faixa no topo): **Aguardando deferimento** e **Cancelado**. No pedido, informa-se a
+**data da solicitação** (dd/mm/aaaa) e a página calcula a **previsão do deferimento** (40 dias depois); a partir
+dela, o card e o menu mostram um alerta para conferir se o pedido foi deferido. O cadastro tem nome, WhatsApp,
+polo, tipo de curso, etapa, data da solicitação e observação, e o botão 💬 abre o WhatsApp com a mensagem pronta
+da etapa (Graduação/2ª Graduação ou Pós-Graduação). Os cards mudam de etapa pelo ➜, pelo ✏️ ou arrastando até a
+etapa no menu (no celular, segure um instante antes de arrastar).
 
-Os alunos ficam no Firestore (coleção `cobrancas`), e as regras liberam acesso **somente** ao
-e-mail da gestora. O atalho "💰 Cobranças" aparece no topo do painel só para ela.
+Os pedidos ficam no Firestore (coleção `cobrancas`, nome antigo mantido para não mudar as regras), e as regras
+liberam acesso **somente** ao e-mail da gestora. O atalho "✖️ Cancelamentos" aparece no topo do painel só para ela.
+O endereço antigo `cobrancas.html` leva para esta página.
 
 ## Depoimentos do site
 
@@ -69,7 +67,7 @@ As regras em [`firestore.rules`](firestore.rules) garantem que qualquer visitant
 | `js/dados.enc.json` | **Cursos, valores, links, vouchers e mensagens**, criptografados. |
 | `ferramentas/dados.mjs` | Abre (`abrir`) e criptografa de novo (`fechar`) os dados com a chave. |
 | `js/config.js` | Configuração do Firebase (onde os leads ficam guardados). |
-| `firestore.rules` | Regras de segurança: quais e-mails podem acessar o painel, os leads, as cobranças, os depoimentos e a chave. |
+| `firestore.rules` | Regras de segurança: quais e-mails podem acessar o painel, os leads, os cancelamentos, os depoimentos e a chave. |
 | `index.html`, `css/`, `js/app.js`, `js/armazenamento.js`, `js/cofre.js` | O sistema em si. |
 | `depoimentos.html`, `js/depoimentos.js` | Aprovação dos depoimentos enviados pelo site. |
 

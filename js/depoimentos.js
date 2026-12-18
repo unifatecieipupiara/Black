@@ -4,8 +4,8 @@
 // aprova (vai para o carrossel do site), edita, tira do site ou exclui.
 // As regras do Firestore (firestore.rules) garantem quem pode fazer o quê.
 
-import { FIREBASE_CONFIG } from './config.js?v=202612141358';
-import { $, esc, toast, primeiroNome, tempoRelativo, dataHora } from './util.js?v=202612141358';
+import { FIREBASE_CONFIG } from './config.js?v=202612181418';
+import { $, esc, toast, primeiroNome, tempoRelativo, dataHora } from './util.js?v=202612181418';
 
 const GESTORA = 'agaleriacampos@gmail.com';
 const VERSAO_FIREBASE = '13.1.0';
@@ -79,7 +79,7 @@ function renderUsuario() {
   const gestora = String(u?.email || '').toLowerCase() === GESTORA;
   $('#usuario').innerHTML = u
     ? `<a class="btn btn-topo" href="./">← Painel</a>
-       ${gestora ? '<a class="btn btn-topo" href="cobrancas.html">💰 Cobranças</a>' : ''}
+       ${gestora ? '<a class="btn btn-topo" href="cancelamentos.html">✖️ Cancelamentos</a>' : ''}
        <span class="usuario-nome" title="${esc(u.email)}">${esc(primeiroNome(u.nome))}</span>
        <button type="button" class="btn btn-topo" data-acao="sair">Sair</button>`
     : '';

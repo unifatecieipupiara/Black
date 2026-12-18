@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Cancelamentos · UniFatecie</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%23262626'/><path d='M21 21 L43 43 M43 21 L21 43' stroke='%23ff5c00' stroke-width='8' stroke-linecap='round'/></svg>">
+  <link rel="stylesheet" href="css/estilo.css?v=202612181418">
+</head>
+<body>
+  <header class="topo">
+    <div class="topo-int">
+      <div class="marca">
+        <span class="selo">CANCELA<br>MENTOS</span>
+        <div>
+          <h1>Cancelamentos · UniFatecie</h1>
+          <p>Acompanhamento dos pedidos de cancelamento</p>
+        </div>
+      </div>
+      <div id="usuario" class="usuario"></div>
+    </div>
+  </header>
+
+  <!-- Tela de acesso: só a gestora entra -->
+  <main id="telaAcesso" class="tela-acesso">
+    <div class="acesso-card" id="acessoConteudo" aria-live="polite">
+      <p>Carregando…</p>
+    </div>
+  </main>
+
+  <div id="app" hidden>
+    <div class="cob-layout">
+      <!-- Menu de etapas: uma etapa aberta por vez (no celular, vira uma faixa no topo) -->
+      <nav class="cob-menu" id="cobMenu" aria-label="Etapas"></nav>
+
+      <main class="conteudo cob-principal">
+        <div id="cobLimpeza" class="aviso aviso-alerta cob-limpeza" role="status" hidden></div>
+        <div id="cobPolos" class="chips cob-polos" role="group" aria-label="Filtrar por polo"></div>
+        <div id="cobConferir" class="aviso aviso-perigo cob-conferir" role="status" hidden></div>
+        <div class="barra">
+          <input type="search" id="cobBusca" class="campo-busca" placeholder="Buscar por nome, telefone ou observação…" aria-label="Buscar aluno">
+          <div class="barra-acoes">
+            <button type="button" class="btn btn-primario" data-acao="novo">+ Novo pedido</button>
+          </div>
+        </div>
+        <section class="cob-etapa" aria-labelledby="cobTitulo">
+          <h2 class="cob-etapa-titulo" id="cobTitulo"></h2>
+          <p class="cob-dica">Mude de etapa pelo <strong>➜</strong>, pelo ✏️ ou arrastando o card até a etapa no menu (no celular, segure o card antes de arrastar).</p>
+          <div class="cob-lista lista-mini" id="cobLista"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Cadastro / edição do pedido de cancelamento -->
+  <dialog id="dlgAluno" aria-labelledby="dlgAlunoTitulo">
+    <form id="formAluno" method="dialog" class="form">
+      <h3 id="dlgAlunoTitulo">Novo pedido de cancelamento</h3>
+      <label>Nome *
+        <input name="nome" required maxlength="200" autocomplete="off">
+      </label>
+      <label>WhatsApp
+        <input name="telefone" type="tel" inputmode="tel" placeholder="(77) 99999-9999" maxlength="40" autocomplete="off">
+      </label>
+      <label>Tipo de curso *
+        <select name="tipo" required></select>
+      </label>
+      <div class="form-linha">
+        <label>Polo *
+          <select name="polo" required></select>
+        </label>
+        <label>Etapa
+          <select name="etapa"></select>
+        </label>
+      </div>
+      <label>Data da solicitação do cancelamento
+        <input name="solicitacao" type="text" inputmode="numeric" placeholder="dd/mm/aaaa" maxlength="10" autocomplete="off">
+        <span class="cob-ajuda" id="dicaPrevisao"></span>
+      </label>
+      <label>Observação
+        <textarea name="obs" rows="3" maxlength="2000" placeholder="Opcional. Ex.: motivo do cancelamento, protocolo"></textarea>
+      </label>
+      <div class="form-botoes">
+        <button type="button" class="btn btn-perigo" data-acao="excluir" id="btnExcluir" hidden>🗑️ Excluir</button>
+        <button type="button" class="btn" data-acao="fechar-dialogo">Cancelar</button>
+        <button type="submit" class="btn btn-primario">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="js/cancelamentos.js?v=202612181418"></script>
+</body>
+</html>

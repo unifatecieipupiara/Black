@@ -1,4 +1,4 @@
-// Funções compartilhadas pelo painel (app.js) e pela página de cobranças (cobrancas.js).
+// Funções compartilhadas pelo painel (app.js) e pela página de cancelamentos (cancelamentos.js).
 
 export const $ = (seletor, raiz = document) => raiz.querySelector(seletor);
 export const esc = (v) =>
@@ -83,7 +83,7 @@ export function tempoRelativo(ms) {
 export const dataHora = (ms) => (ms ? new Date(ms).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '');
 export const primeiroNome = (s) => String(s ?? '').trim().split(/\s+/)[0] || '';
 
-// Polos atendidos (mesmos ids no Firestore: leads, cobranças e depoimentos).
+// Polos atendidos (mesmos ids no Firestore: leads, cancelamentos e depoimentos).
 export const POLOS = [
   { id: 'ipupiara', curto: 'Ipupiara', nome: 'UniFatecie – Polo Ipupiara' },
   { id: 'barra-do-mendes', curto: 'Barra do Mendes', nome: 'UniFatecie – Polo Barra do Mendes' },

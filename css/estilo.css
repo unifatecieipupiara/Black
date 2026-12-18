@@ -530,26 +530,15 @@ dialog::backdrop { background: rgba(10, 10, 14, 0.55); }
   .form-botoes .btn { flex: 1 1 auto; }
 }
 
-/* ---------- cobranças (funil) ---------- */
+/* ---------- cancelamentos (e cards compartilhados com o funil de leads) ---------- */
 
-.cob-resumo { display: grid; grid-template-columns: repeat(2, minmax(0, 220px)); gap: 10px; margin-bottom: 14px; }
-.cob-resumo-item { background: var(--card); border-radius: 10px; box-shadow: var(--sombra); padding: 10px 12px; display: flex; flex-direction: column; border-left: 5px solid var(--cor-et, var(--escuro)); }
-.cob-resumo-item.destaque { --cor-et: #f97316; }
 .cob-dica { font-size: 0.82rem; color: var(--suave); margin: -4px 0 12px; }
-.et-contatar { --cor-et: #5b21b6; }
-.et-negociacao { --cor-et: #1e40af; }
-.et-aguardando { --cor-et: #b45309; }
-.et-finalizado { --cor-et: #166534; }
-.et-bloqueado { --cor-et: #be123c; }
 .et-cancelado { --cor-et: #0e7490; }
 .et-deferido { --cor-et: #6b7280; }
 
 .quadro { display: grid; grid-template-columns: repeat(4, minmax(240px, 1fr)); gap: 12px; align-items: start; }
 .coluna { background: #e9ebef; border-radius: 12px; padding: 10px; border-top: 5px solid var(--cor-et); display: flex; flex-direction: column; gap: 8px; min-height: 160px; }
 .coluna[data-etapa="contatar"] { --cor-et: #5b21b6; }
-.coluna[data-etapa="negociacao"] { --cor-et: #1e40af; }
-.coluna[data-etapa="aguardando"] { --cor-et: #b45309; }
-.coluna[data-etapa="finalizado"] { --cor-et: #166534; }
 .coluna-titulo { font-size: 0.95rem; display: flex; justify-content: space-between; align-items: center; color: var(--texto); }
 .coluna-mes { font-size: 0.78rem; font-weight: 600; color: var(--suave); }
 .coluna-n { background: var(--cor-et); color: #fff; font-size: 0.75rem; padding: 1px 9px; border-radius: 999px; }
@@ -571,19 +560,6 @@ dialog::backdrop { background: rgba(10, 10, 14, 0.55); }
 .cob-polos { margin-bottom: 10px; }
 .cob-sem-data { align-self: flex-start; font: inherit; font-size: 0.82rem; font-weight: 600; color: #b45309; background: #fff4d6; border: 1px dashed #f5d27a; border-radius: 8px; padding: 3px 9px; cursor: pointer; }
 dialog.dlg-largo { width: min(900px, calc(100% - 24px)); }
-.imp-tabela-caixa { overflow-x: auto; border: 1px solid var(--borda); border-radius: 10px; max-height: 50vh; }
-.imp-tabela { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
-.imp-tabela th, .imp-tabela td { padding: 6px 8px; border-bottom: 1px solid var(--borda); text-align: left; vertical-align: top; }
-.imp-tabela th { background: #f7f8fa; position: sticky; top: 0; font-size: 0.78rem; color: var(--suave); }
-.imp-tabela td.num { text-align: right; white-space: nowrap; }
-.imp-tabela td.imp-tel { white-space: nowrap; }
-.imp-tabela select { font: inherit; font-size: 0.82rem; padding: 3px 4px; border-radius: 6px; border: 1px solid #cfd4da; }
-.imp-aviso { font-size: 0.72rem; color: #b45309; }
-.imp-novo { font-size: 0.78rem; font-weight: 700; color: #1e40af; }
-.imp-unir { font-size: 0.78rem; font-weight: 700; color: #166534; }
-.imp-igual { font-size: 0.78rem; font-weight: 700; color: var(--suave); }
-.imp-linha-igual td { color: var(--suave); }
-.cob-repetidos { margin: 0 0 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .cob-tel { font-size: 0.86rem; color: #0a7a3a; font-weight: 600; text-decoration: none; }
 .cob-obs { font-size: 0.82rem; color: #3b414a; background: #f7f8fa; border-radius: 8px; padding: 5px 8px; white-space: pre-wrap; }
 .cob-meta { font-size: 0.75rem; color: var(--suave); }
@@ -591,7 +567,7 @@ dialog.dlg-largo { width: min(900px, calc(100% - 24px)); }
 .cob-fantasma { opacity: 0.4; }
 .cob-escolhido { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2); }
 
-/* Cobranças: menu de etapas na lateral, uma etapa por vez */
+/* Cancelamentos: menu de etapas na lateral, uma etapa por vez */
 .cob-layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); max-width: 1440px; margin: 0 auto; }
 .cob-principal { min-width: 0; max-width: none; margin: 0; }
 .cob-menu { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; padding: 16px 6px 24px 16px; display: flex; flex-direction: column; gap: 4px; }
@@ -638,22 +614,13 @@ body.cob-arrastando .cob-menu-item:not(.ativo) .cob-menu-btn { outline: 2px dash
 .cob-mini-acoes .btn-mini { padding: 2px 7px; min-height: 0; font-size: 0.78rem; }
 .cob-mover.cob-mover-mini { width: 3.1em; padding: 2px 4px; }
 .aviso-perigo { background: #fee2e2; color: #7f1d1d; border: 1px solid #fca5a5; }
-.cob-conferir { margin: 0 0 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.cob-conferir, .cob-limpeza { margin: 0 0 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .cob-ajuda { display: block; font-size: 0.78rem; font-weight: 400; color: var(--suave); margin-top: 4px; }
-.imp-opcoes { justify-content: flex-start; align-items: center; flex-wrap: wrap; }
-.form .imp-etapa { flex-direction: row; align-items: center; gap: 6px; font-size: 0.85rem; }
-.imp-etapa select { font: inherit; font-size: 0.85rem; padding: 5px 6px; border-radius: 8px; border: 1px solid #cfd4da; width: auto; }
 
-@media (max-width: 560px) {
-  .cob-resumo { grid-template-columns: repeat(2, 1fr); gap: 6px; }
-  .cob-resumo-item { padding: 6px 8px; border-left-width: 4px; }
-  .cob-resumo-item .resumo-n { font-size: 1.15rem; }
-  .cob-resumo-item .resumo-nome { font-size: 0.7rem; line-height: 1.2; }
-}
 @media (max-width: 900px) {
   .quadro { grid-template-columns: repeat(4, 82vw); overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 8px; }
   .coluna { scroll-snap-align: start; }
-  /* Cobranças: o menu vira uma faixa rolável no topo */
+  /* Cancelamentos: o menu vira uma faixa rolável no topo */
   .cob-layout { display: block; } /* em bloco, a faixa do menu acompanha a rolagem da página toda */
   .cob-menu { position: sticky; top: 0; z-index: 20; flex-direction: row; overflow-x: auto; max-height: none; gap: 6px; padding: 8px 12px; background: var(--fundo); border-bottom: 1px solid var(--borda); scrollbar-width: none; }
   .cob-menu::-webkit-scrollbar { display: none; }

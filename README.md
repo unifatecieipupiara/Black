@@ -34,7 +34,8 @@ Para consultar a chave: Firebase → Firestore Database → coleção `config` �
 ## Cancelamentos (só a gestora)
 
 A página [`cancelamentos.html`](cancelamentos.html) acompanha os pedidos de cancelamento, com um **menu de
-etapas** (no celular, uma faixa no topo): **Aguardando deferimento** e **Cancelado**. No pedido, informa-se a
+etapas** (no celular, uma faixa no topo): **Aguardando deferimento**, **Aguardando estorno de boletos** (pedido
+deferido, mas ainda com boletos em aberto) e **Cancelado**. No pedido, informa-se a
 **data da solicitação** (dd/mm/aaaa) e a página calcula a **previsão do deferimento** (40 dias depois); a partir
 dela, o card e o menu mostram um alerta para conferir se o pedido foi deferido. O cadastro tem nome, WhatsApp,
 polo, tipo de curso, etapa, data da solicitação e observação, e o botão 💬 abre o WhatsApp com a mensagem pronta

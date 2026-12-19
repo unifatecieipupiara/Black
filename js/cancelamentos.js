@@ -1,10 +1,11 @@
 // Página de cancelamentos — acesso só da gestora.
-// Acompanha os pedidos de cancelamento em duas etapas: "Aguardando deferimento" e "Cancelado".
+// Acompanha os pedidos de cancelamento em três etapas: "Aguardando deferimento",
+// "Aguardando estorno de boletos" (deferido, mas ainda com boletos em aberto) e "Cancelado".
 // Os pedidos ficam no Firestore na coleção "cobrancas" (nome antigo, mantido para não
 // precisar mudar as regras); as regras liberam leitura e escrita apenas para o e-mail da gestora.
 
-import { FIREBASE_CONFIG } from './config.js?v=202612181418';
-import Sortable from './vendor/sortable.esm.js?v=202612181418';
+import { FIREBASE_CONFIG } from './config.js?v=202612191443';
+import Sortable from './vendor/sortable.esm.js?v=202612191443';
 import {
   $,
   esc,
@@ -17,7 +18,7 @@ import {
   linkWhats,
   primeiroNome,
   POLOS,
-} from './util.js?v=202612181418';
+} from './util.js?v=202612191443';
 
 const GESTORA = 'agaleriacampos@gmail.com';
 // Polos (POLOS, em util.js). Registros sem o campo "polo" contam como o primeiro (Ipupiara).
@@ -41,9 +42,11 @@ function ultimoPolo() {
 }
 const VERSAO_FIREBASE = '13.1.0';
 
-// Etapas na ordem do menu (uma aberta por vez). Os ids são os já gravados no Firestore.
+// Etapas na ordem do menu (uma aberta por vez). Os ids são os gravados no Firestore
+// ("cancelado" e "deferido" vêm da versão antiga; "estorno" precisa estar nas regras).
 const ETAPAS = [
   { id: 'cancelado', nome: 'Aguardando deferimento', icone: '📅' },
+  { id: 'estorno', nome: 'Aguardando estorno de boletos', icone: '🧾' },
   { id: 'deferido', nome: 'Cancelado', icone: '✖️' },
 ];
 // Pedido aguardando deferimento: a partir da data de previsão, o card pede para conferir o deferimento.
@@ -65,6 +68,14 @@ Conforme conversamos, o cancelamento da sua matrícula foi encaminhado. ✅
 
 Se em algum momento quiser voltar a estudar, as portas estão abertas. Conte sempre com a gente aqui no *{polo}*! 💛`,
 
+    estorno: `Oi, {nome}! Tudo bem? 😊
+
+Passando para avisar que o seu pedido de cancelamento da matrícula foi *deferido*. ✅
+
+Ainda constam boletos em aberto no sistema, e o *estorno* deles já está em andamento. Assim que for concluído, eu te aviso por aqui.
+
+Qualquer dúvida, é só me chamar. Conte sempre com a gente aqui no *{polo}*! 💛`,
+
     deferido: `Oi, {nome}! Tudo bem? 😊
 
 Passando para avisar que o seu pedido de cancelamento foi *deferido* e o cancelamento da sua matrícula está concluído. ✅
@@ -78,6 +89,14 @@ Se em algum momento quiser voltar a estudar, as portas estão abertas. Conte sem
 Conforme conversamos, o cancelamento da sua *pós-graduação* foi encaminhado. ✅
 
 Se em algum momento quiser retomar os estudos, as portas estão abertas. Conte sempre com a gente aqui no *{polo}*! 💛`,
+
+    estorno: `Oi, {nome}! Tudo bem? 😊
+
+Passando para avisar que o seu pedido de cancelamento da *pós-graduação* foi *deferido*. ✅
+
+Ainda constam boletos em aberto no sistema, e o *estorno* deles já está em andamento. Assim que for concluído, eu te aviso por aqui.
+
+Qualquer dúvida, é só me chamar. Conte sempre com a gente aqui no *{polo}*! 💛`,
 
     deferido: `Oi, {nome}! Tudo bem? 😊
 
@@ -222,7 +241,7 @@ function cardPedido(a) {
   const destinos = ETAPAS.filter((e) => e.id !== a.etapa)
     .map((e) => `<option value="${e.id}">${e.icone} ${esc(e.nome)}</option>`)
     .join('');
-  // Cancelado: mostra só a data em que o pedido foi feito (neutra); sem data, não pede nada.
+  // Estorno e Cancelado: mostra só a data em que o pedido foi feito (neutra); sem data, não pede nada.
   const data = !pedido
     ? ehDataISO(a.previsaoCancelamento)
       ? `<span class="cob-mini-data neutra" title="Data do pedido de cancelamento">📝 ${esc(dataBR(somarDias(a.previsaoCancelamento, -DIAS_DEFERIMENTO)))}</span>`
@@ -337,7 +356,7 @@ function renderQuadro() {
   const listaEl = $('#cobLista');
   listaEl.dataset.etapa = etapa.id;
   const porNome = (x, y) => String(x.nome || '').localeCompare(String(y.nome || ''), 'pt-BR', { sensitivity: 'base' });
-  // Cancelado: de A a Z.
+  // Aguardando estorno e Cancelado: de A a Z.
   if (doEtapa.length && etapa.id !== ETAPA_PEDIDO) {
     listaEl.innerHTML = [...doEtapa].sort(porNome).map(cardPedido).join('');
     return;

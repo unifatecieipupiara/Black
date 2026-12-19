@@ -534,6 +534,7 @@ dialog::backdrop { background: rgba(10, 10, 14, 0.55); }
 
 .cob-dica { font-size: 0.82rem; color: var(--suave); margin: -4px 0 12px; }
 .et-cancelado { --cor-et: #0e7490; }
+.et-estorno { --cor-et: #b45309; }
 .et-deferido { --cor-et: #6b7280; }
 
 .quadro { display: grid; grid-template-columns: repeat(4, minmax(240px, 1fr)); gap: 12px; align-items: start; }
